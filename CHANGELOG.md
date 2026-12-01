@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.55.1 (2026-12-01)
+
+- Changelog wording tidied for earlier entries. No change to behaviour.
+
 ## 0.55.0 (2026-11-12)
 
 - A test case can now assert that an input rule from your bundle contract fired. In `tests/scenarios.yaml` (or a versioned acceptance contract passed with `--acceptance-contract`), add `field_errors` beside `outcome: undetermined`:
@@ -431,7 +435,7 @@ A member section's field pin is its own contract, not the rulebook's.
 
 Named value spaces reach the wire (aethis-core#424, epic aethis-workspace#980 P3). Requires an engine exposing `/api/v1/public/value-spaces` for referenced fields; projects with no `value_space:` pins are unaffected.
 
-- **feat(fields): `value_space:` on a field pin.** `fields.yaml` enum fields may reference a named, versioned value space (e.g. `value_space: form-an/countries`) instead of inlining `enum_values` — the engine expands the members deterministically and the model never authors them. The two are mutually exclusive per field, validated locally; reference-form enums no longer fail the "enum needs enum_values" check.
+- **feat(fields): `value_space:` on a field pin.** `fields.yaml` enum fields may reference a named, versioned value space (e.g. `value_space: <name>/countries`) instead of inlining `enum_values` — the engine expands the members deterministically and the model never authors them. The two are mutually exclusive per field, validated locally; reference-form enums no longer fail the "enum needs enum_values" check.
 - **feat(generate): registry sync before spec-set.** Locally-authored space files (`value_spaces/` or `shared/value_spaces/*.yaml`, wire-form `name/members/provenance`) are PUT to the engine registry before the field spec is pushed, carrying the sync-state base version so a stale checkout gets the engine's 409 ("space moved under you — pull first") instead of silently regressing the shared vocabulary. Any non-2xx aborts before spec-set naming the missing engine capability — an older engine ignores unknown pin keys and would otherwise silently drop the reference.
 - **feat(generate): registry-aware drift report.** A referenced field is verified against the registry at the exact version the generation resolved (from the job result), printing `<key> ← <space>@vN (M members verified)` — never the old "pins no enum_values ⇒ opts out" silence on exactly the migrated fields. A space that advanced between sync and generation is flagged. An unverifiable referenced field is reported, never skipped.
 - **feat(fields): `pull` preserves the migration.** A local field declaring `value_space:` keeps the reference; the server's expanded members are never written back into `fields.yaml`.
@@ -685,7 +689,7 @@ why they ship rather than waiting for 1.0.
 
 ## 0.13.0 (2026-05-20)
 
-- feat: pluggable auth providers. Profiles now carry an optional `auth_mode` (default `"api_key"`) and `audience` field. The new `aethis_cli.auth_providers` module exposes a process-local registry; plugins (e.g. `aethis-cli-internal`) can `register_provider("gcloud_id_token", ...)` to add staff/internal auth schemes without touching the published package. `AethisClient` accepts an optional `auth_provider` callable, and `make_authed_client(...)` picks the right provider based on the active profile's mode.
+- feat: pluggable auth providers. Profiles now carry an optional `auth_mode` (default `"api_key"`) and `audience` field. The new `aethis_cli.auth_providers` module exposes a process-local registry; plugins (e.g. a staff-only plugin) can `register_provider("gcloud_id_token", ...)` to add staff/internal auth schemes without touching the published package. `AethisClient` accepts an optional `auth_provider` callable, and `make_authed_client(...)` picks the right provider based on the active profile's mode.
 - feat: `aethis status` now prints the active profile name + auth mode (plus audience when set). For non-`api_key` modes it shows "provider-minted at request time" instead of calling `/me`, which is X-API-Key-only.
 - chore: un-hide the `--base-url` global flag in `aethis --help` (it was already implemented, just `hidden=True`).
 
@@ -696,7 +700,7 @@ why they ship rather than waiting for 1.0.
 ## 0.12.2 (2026-05-19)
 
 - fix(login): default `AETHIS_CLERK_CLIENT_ID` to the OAuth Application registered on the `clerk.aethis.ai` Clerk instance. The previous default belonged to a different Clerk app, so `aethis login` returned `invalid_client` against the dev-tools domain set in 0.12.1.
-- fix(account): default `AETHIS_CLERK_DOMAIN` to `clerk.aethis.ai` for `aethis account generate` (matching the 0.12.1 change to `aethis login`); previously still pointed at the immigration domain.
+- fix(account): default `AETHIS_CLERK_DOMAIN` to `clerk.aethis.ai` for `aethis account generate` (matching the 0.12.1 change to `aethis login`); previously still pointed at an older domain.
 
 ## 0.12.1 (2026-05-12)
 
@@ -874,15 +878,15 @@ The public CLI now only ships commands every developer can use against `https://
 
 **Breaking changes:**
 
-- **Removed `aethis source`** — internal-only DSL viewer; moved to the `aethis-cli-internal` plugin.
-- **Removed `aethis account permissions`** — IAM permission registry; internal-only.
+- **Removed `aethis source`** — staff-only DSL viewer; moved to a staff plugin.
+- **Removed `aethis account permissions`** — IAM permission registry; staff-only.
 - **Removed the `aethis guidance domain …` group** (and the deprecated `aethis domain guidance …` alias) — domain-level guidance is staff-managed.
 - **Removed the global `--base-url` flag** (plus the per-command `--base-url` on `login`, `account generate`, `account keys`, `account revoke`). The `AETHIS_BASE_URL` env var still overrides the default. The flag had no meaning for the public API target and cluttered `--help`.
 
 **New: third-party plugin support.**
 
 - The CLI now discovers plugins via Python entry points under the `aethis_cli.plugins` group. A plugin exposes one callable `register(app: typer.Typer) -> None` and attaches extra commands to the root app. Plugin load failures print a single warning to stderr and never crash the CLI.
-- The staff-facing `aethis-cli-internal` package uses this hook to re-attach `source`, `domain guidance`, `permissions`, and the `--base-url` flag.
+- The staff-facing plugin package uses this hook to re-attach `source`, `domain guidance`, `permissions`, and the `--base-url` flag.
 
 ## 0.2.1 (2026-04-19)
 
