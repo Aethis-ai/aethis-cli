@@ -62,7 +62,7 @@ def rendered(capsys, monkeypatch):
 
 def _url_entry(**overrides):
     entry = {
-        "url": "https://www.legislation.gov.uk/ukpga/2000/1/schedule/1",
+        "url": "https://example.org/acts/2000/1/schedule/1",
         "title": "Example Space Safety Act 2000, Schedule 1",
         "authority": "UK Government",
         "licence": "OGL-UK-3.0",
@@ -417,13 +417,13 @@ V1_REFERENCE = {
     "source_id": "ACT2000#Sch1",
     "title": "Example Space Safety Act 2000",
     "authority": "UK Government",
-    "url": "https://www.legislation.gov.uk/ukpga/2000/1/schedule/1",
+    "url": "https://example.org/acts/2000/1/schedule/1",
     "content_digest": "sha256:" + "b" * 64,
     "licence": "OGL-UK-3.0",
     "verified_at": "2026-07-27T10:00:00Z",
     "quote": {"exact": "is of full age and capacity"},
     "media_type": "html",
-    "deep_link": "https://www.legislation.gov.uk/ukpga/2000/1/schedule/1#:~:text=is%20of%20full%20age",
+    "deep_link": "https://example.org/acts/2000/1/schedule/1#:~:text=is%20of%20full%20age",
     "snapshot": "sha256:" + "b" * 64,
 }
 
@@ -460,7 +460,7 @@ def test_v1_reference_is_not_labelled_as_an_artefact(rendered):
     assert "uploaded artefact" not in out
     assert "authenticated download" not in out
     assert "snapshot of the fetched page" in out
-    assert "https://www.legislation.gov.uk" in out
+    assert "https://example.org" in out
 
 
 def test_relative_artefact_link_is_not_dressed_up_as_a_url_without_a_base(rendered):
@@ -475,7 +475,7 @@ def test_relative_artefact_link_is_not_dressed_up_as_a_url_without_a_base(render
 
 
 def test_reference_link_joins_only_relative_paths():
-    assert contract.reference_link(V1_REFERENCE, "https://api.aethis.ai").startswith("https://www.legislation")
+    assert contract.reference_link(V1_REFERENCE, "https://api.aethis.ai").startswith("https://example.org")
     assert contract.reference_link(V2_REFERENCE, "https://api.aethis.ai/").startswith(
         "https://api.aethis.ai/api/v1/public/"
     )
@@ -519,7 +519,7 @@ def test_publish_command_uploads_file_targets_and_cites_them(tmp_path, monkeypat
     monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
     _project_dir(tmp_path)
     corpus = _corpus(tmp_path)
-    targets_file = _write_targets(tmp_path, {"HB#4": _file_entry(corpus), "BNA#1": _url_entry()}, name="t.yaml")
+    targets_file = _write_targets(tmp_path, {"HB#4": _file_entry(corpus), "ACT#1": _url_entry()}, name="t.yaml")
 
     client = _fake_client(upload_source_id="src_up1")
     client.run_tests.return_value = {"passed": 1, "failed": 0, "errors": 0, "total": 1}
@@ -531,7 +531,7 @@ def test_publish_command_uploads_file_targets_and_cites_them(tmp_path, monkeypat
     assert result.exit_code == 0, result.output
     sent = client.publish.call_args.kwargs["source_targets"]
     assert sent["HB#4"]["artefact_source_id"] == "src_up1"
-    assert sent["BNA#1"]["url"].startswith("https://")
+    assert sent["ACT#1"]["url"].startswith("https://")
     out = _ANSI_RE.sub("", result.output)
     assert "Source targets (2)" in out
     assert "authenticated download, never anonymously readable" in out
@@ -655,7 +655,7 @@ def test_no_upload_note_when_only_url_targets_were_sent(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
     _project_dir(tmp_path)
-    targets_file = _write_targets(tmp_path, {"BNA#1": _url_entry()}, name="t.yaml")
+    targets_file = _write_targets(tmp_path, {"ACT#1": _url_entry()}, name="t.yaml")
 
     client = _fake_client()
     client.run_tests.return_value = {"passed": 1, "failed": 0, "errors": 0, "total": 1}
@@ -715,8 +715,8 @@ def test_publish_warns_loudly_when_no_citations_landed(tmp_path, monkeypatch):
 
 def test_publish_reports_quietly_when_every_citation_landed(tmp_path, monkeypatch):
     client = _fake_client()
-    client.explain.return_value = _explain_with(["BNA#1"])
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry()})
+    client.explain.return_value = _explain_with(["ACT#1"])
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry()})
 
     out = _ANSI_RE.sub("", result.output)
     assert "1 citation(s) attached" in out
@@ -725,9 +725,9 @@ def test_publish_reports_quietly_when_every_citation_landed(tmp_path, monkeypatc
 
 def test_publish_names_only_the_targets_that_did_not_land(tmp_path, monkeypatch):
     client = _fake_client()
-    client.explain.return_value = _explain_with(["BNA#1"])
+    client.explain.return_value = _explain_with(["ACT#1"])
     corpus = _corpus(tmp_path)
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry(), "HB#4": _file_entry(corpus)})
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry(), "HB#4": _file_entry(corpus)})
 
     out = _ANSI_RE.sub("", result.output)
     assert "1 of 2 supplied citation target(s) landed" in out
@@ -737,7 +737,7 @@ def test_publish_names_only_the_targets_that_did_not_land(tmp_path, monkeypatch)
 def test_verification_failure_never_fails_a_successful_publish(tmp_path, monkeypatch):
     client = _fake_client()
     client.explain.side_effect = RuntimeError("engine unreachable")
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry()})
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry()})
 
     assert result.exit_code == 0
     out = _ANSI_RE.sub("", result.output)

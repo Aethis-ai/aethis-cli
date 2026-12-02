@@ -20,7 +20,7 @@ never leave a half-published ruleset behind.
 Format (YAML or JSON)::
 
     "ACT2000#Schedule1/P1.1":
-      url: https://www.legislation.gov.uk/ukpga/2000/1/schedule/1
+      url: https://example.org/acts/2000/1/schedule/1
       title: Example Space Safety Act 2000, Schedule 1
       authority: UK Government
       licence: OGL-UK-3.0

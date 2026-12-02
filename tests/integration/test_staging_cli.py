@@ -30,7 +30,7 @@ pytestmark = pytest.mark.staging
 def showcase_ruleset(default_key: staging_auth.MintedKey, staging_base_url: str) -> str:
     """A public showcase ruleset id to exercise read/decide against.
 
-    Prefers the spacecraft ruleset (known non-immigration showcase); falls back
+    Prefers the spacecraft ruleset (known public showcase); falls back
     to the first public ruleset the catalogue returns.
     """
     client = AethisClient(default_key.full_key, staging_base_url)
