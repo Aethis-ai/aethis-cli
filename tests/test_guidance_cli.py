@@ -91,7 +91,7 @@ def test_generate_cmd_dict_hints_pass_process_type(tmp_path, monkeypatch):
         "hints:\n"
         "  - text: Extract the date of birth\n"
         "    process_type: field_extraction\n"
-        "    notes: Core to Form AN\n"
+        "    notes: Core to the ruleset\n"
         "  - text: Age must exceed 18\n"
     )
     (tmp_path / ".aethis").mkdir()
@@ -262,12 +262,12 @@ def test_add_guidance_default_process_type(respx_mock):
 @respx.mock(base_url=BASE)
 def test_add_domain_guidance(respx_mock):
     """Client should post to domain guidance endpoint with correct body."""
-    route = respx_mock.post("/api/v1/public/domains/uk_citizenship/guidance").mock(
-        return_value=httpx.Response(201, json={"hint_id": "dh1", "domain": "uk_citizenship"})
+    route = respx_mock.post("/api/v1/public/domains/space_crew/guidance").mock(
+        return_value=httpx.Response(201, json={"hint_id": "dh1", "domain": "space_crew"})
     )
     client = AethisClient("ak_live_test", BASE)
     result = client.add_domain_guidance(
-        "uk_citizenship",
+        "space_crew",
         "Aethis never exercises discretion",
         process_type="rule_generation",
         notes="Core principle",
@@ -286,11 +286,11 @@ def test_add_domain_guidance(respx_mock):
 @respx.mock(base_url=BASE)
 def test_add_domain_guidance_no_notes(respx_mock):
     """Client should omit notes key when not provided."""
-    route = respx_mock.post("/api/v1/public/domains/uk_citizenship/guidance").mock(
+    route = respx_mock.post("/api/v1/public/domains/space_crew/guidance").mock(
         return_value=httpx.Response(201, json={"hint_id": "dh2"})
     )
     client = AethisClient("ak_live_test", BASE)
-    client.add_domain_guidance("uk_citizenship", "Some principle")
+    client.add_domain_guidance("space_crew", "Some principle")
 
     import json
 
@@ -301,7 +301,7 @@ def test_add_domain_guidance_no_notes(respx_mock):
 @respx.mock(base_url=BASE)
 def test_list_domain_guidance(respx_mock):
     """Client should GET domain guidance and return a list."""
-    respx_mock.get("/api/v1/public/domains/uk_citizenship/guidance").mock(
+    respx_mock.get("/api/v1/public/domains/space_crew/guidance").mock(
         return_value=httpx.Response(
             200,
             json=[
@@ -311,7 +311,7 @@ def test_list_domain_guidance(respx_mock):
         )
     )
     client = AethisClient("ak_live_test", BASE)
-    result = client.list_domain_guidance("uk_citizenship")
+    result = client.list_domain_guidance("space_crew")
     assert len(result) == 2
     assert result[1]["process_type"] == "field_extraction"
 

@@ -5,7 +5,7 @@ developer loop end-to-end against deployed staging: identity (``whoami`` /
 ``status``), the projects lifecycle (create via the API, then ``list`` and
 ``archive`` through the CLI), and the read/decision surface (``rulesets``,
 ``explain``, ``fields``, ``decide``) against a public showcase ruleset — never
-any immigration / Form AN content.
+any non-public content.
 
 The CLI is driven as a subprocess (the surface a user actually types); the
 project is created through :class:`AethisClient` because there is no
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.staging
 def showcase_ruleset(default_key: staging_auth.MintedKey, staging_base_url: str) -> str:
     """A public showcase ruleset id to exercise read/decide against.
 
-    Prefers the spacecraft ruleset (known non-immigration showcase); falls back
+    Prefers the spacecraft ruleset (known public showcase); falls back
     to the first public ruleset the catalogue returns.
     """
     client = AethisClient(default_key.full_key, staging_base_url)

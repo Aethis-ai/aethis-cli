@@ -27,7 +27,7 @@ uv run pytest tests/integration -m staging -o addopts="" -v
 - `AETHIS_CONTRACT_URL` — where the machine-readable public-API contract lives.
   Defaults to the staging diagnostics endpoint. Until that endpoint is live you
   can point it at a local checkout, e.g.
-  `file:///path/to/aethis-core/aethis_core/public/contracts/public-api-contract.json`.
+  `file:///path/to/engine-checkout/public-api-contract.json`.
 
 Without the two Clerk creds the tests **skip** (local ergonomic). In CI a
 missing secret or an unreachable staging/contract is a **hard red**, never a

@@ -181,7 +181,7 @@ def test_review_coach_plumbs_anthropic_key(tmp_path, monkeypatch):
 
 
 def test_review_coach_without_key_warns_but_proceeds(tmp_path, monkeypatch):
-    """--coach with no Anthropic key warns (internal keys still work) and still
+    """--coach with no Anthropic key warns (keys with server-side access still work) and still
     issues the request rather than failing fast."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     captured: dict = {}

@@ -166,7 +166,7 @@ def test_a_failed_job_with_no_artefact_says_so_and_diffs_nothing(tmp_path, monke
 
 
 def test_a_purged_artefact_is_reported_rather_than_diffed(tmp_path, monkeypatch, capsys):
-    """The job names a draft, but it is gone (aethis-core#420): say so."""
+    """The job names a draft, but it is gone: say so."""
     _project(tmp_path)
     client = _engine(
         {"job": {"status": "failed", "error_message": "boom", "result_ruleset_id": "rs_purged"}},
@@ -284,7 +284,7 @@ def test_a_success_still_records_the_ruleset_id_and_diffs_it(tmp_path, monkeypat
 def test_a_success_prefers_the_jobs_own_ruleset_over_the_projects_newest(tmp_path, monkeypatch, capsys):
     """`latest_ruleset_id` is a property of the PROJECT, not of this job.
 
-    Two generations running against one project (the aethis-core#420 shape)
+    Two generations running against one project (the concurrent-run shape)
     make the project's newest ruleset somebody else's artefact. Where the job
     names its own, that is the only honest answer — for the diff and for the
     id written to disk.

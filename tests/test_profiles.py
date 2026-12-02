@@ -113,15 +113,15 @@ def test_remove_profile_resets_active_when_active(tmp_path: Path) -> None:
 def test_set_profile_writes_auth_mode_and_audience(tmp_path: Path) -> None:
     config.set_profile(
         "internal-staging",
-        base_url="https://aethis-core-internal-staging.run.app",
+        base_url="https://engine-staging.run.app",
         auth_mode="gcloud_id_token",
-        audience="https://aethis-core-internal-staging.run.app",
+        audience="https://engine-staging.run.app",
     )
     creds = config.load_credentials()
     profile = creds["profiles"]["internal-staging"]
-    assert profile["base_url"] == "https://aethis-core-internal-staging.run.app"
+    assert profile["base_url"] == "https://engine-staging.run.app"
     assert profile["auth_mode"] == "gcloud_id_token"
-    assert profile["audience"] == "https://aethis-core-internal-staging.run.app"
+    assert profile["audience"] == "https://engine-staging.run.app"
     # Crucially, no api_key was written — that's the whole point.
     assert "api_key" not in profile
 

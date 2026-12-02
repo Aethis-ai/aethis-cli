@@ -19,22 +19,22 @@ never leave a half-published ruleset behind.
 
 Format (YAML or JSON)::
 
-    "BNA1981#Schedule1/P1.1":
-      url: https://www.legislation.gov.uk/ukpga/1981/61/schedule/1
-      title: British Nationality Act 1981, Schedule 1
+    "ACT2000#Schedule1/P1.1":
+      url: https://example.org/acts/2000/1/schedule/1
+      title: Example Space Safety Act 2000, Schedule 1
       authority: UK Government
       licence: OGL-UK-3.0
       locator: Paragraph 1(1)(a)          # optional
       quote:
         exact: "is of full age and capacity"
 
-    "HO-GUIDE#4.2":
-      file: ./corpus/naturalisation-guidance.pdf
-      title: Naturalisation booklet AN
-      authority: Home Office
+    "HANDBOOK#4.2":
+      file: ./corpus/crew-handbook.pdf
+      title: Crew eligibility handbook
+      authority: Space Agency
       licence: OGL-UK-3.0
       quote:
-        exact: "You must have been resident in the UK"
+        exact: "Crew members must hold a valid flight licence"
 """
 
 from __future__ import annotations

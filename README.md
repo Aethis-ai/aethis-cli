@@ -228,9 +228,9 @@ tells the engine what each key cites. Every entry names **exactly one** target:
 
 ```yaml
 # targets.yaml — keys match the source_refs your criteria declare
-"BNA1981#Schedule1/P1.1":
-  url: https://www.legislation.gov.uk/ukpga/1981/61/schedule/1
-  title: British Nationality Act 1981, Schedule 1
+"ACT2000#Schedule1/P1.1":
+  url: https://example.org/acts/2000/1/schedule/1
+  title: Example Space Safety Act 2000, Schedule 1
   authority: UK Government
   licence: OGL-UK-3.0
   locator: Paragraph 1(1)(a)        # optional
@@ -556,7 +556,7 @@ def register(app: typer.Typer) -> None:
         typer.echo("hello from my plugin")
 ```
 
-Staff-only tools (DSL source viewer, IAM registry, domain-guidance management) live in the private `aethis-cli-internal` package, installed on request.
+Staff-only tools (DSL source viewer, IAM registry, domain-guidance management) are not part of this package.
 
 ## Development
 

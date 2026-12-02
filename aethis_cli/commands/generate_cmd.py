@@ -841,8 +841,8 @@ def validate_fields_list(fields: list, items_required_for: Optional[set] = None)
 
     Checks: every entry has a key, no duplicate keys, the ``type`` is one of
     :data:`VALID_FIELD_TYPES`, and ``enum`` types declare exactly one member
-    source — inline ``enum_values`` XOR a named ``value_space`` reference
-    (aethis-core#424). ``enum_labels`` must be a slug→label mapping on an enum
+    source — inline ``enum_values`` XOR a named ``value_space``
+    reference. ``enum_labels`` must be a slug→label mapping on an enum
     field, and where the members are declared inline it may not label a member
     the field does not have — a mislabelled key is silently inert on the
     engine, so it is caught here. ``canonical_field`` must be a non-empty
@@ -1086,8 +1086,8 @@ def _merged_field_map(project_dir: Path) -> dict:
     rulebook-only field is never added to a section's pin. Pinning the
     rulebook's cross-section fields onto every member demanded fields the
     section's rules never author — historically the engine dropped them
-    silently (every published referees_identity build was missing 3-5 of
-    them), and the loud pin-presence gate (aethis-core#428) now correctly
+    silently (published builds were missing 3-5 of
+    them), and the loud pin-presence gate now correctly
     fails such a generation. The pin must be the section's own contract.
 
     For a standalone project or the rulebook project itself, the own file is
@@ -1119,7 +1119,7 @@ def _local_value_space_files(project_dir: Path) -> dict:
     ``provenance`` — extra generator keys like ``derived_from`` are ignored),
     found under a ``value_spaces/`` or ``shared/value_spaces/`` directory of
     the project, its enclosing rulebook, or any ancestor directory UP TO THE
-    REPO ROOT (form-an keeps them at the repo root's ``shared/value_spaces/``).
+    REPO ROOT (a shared set conventionally lives at the repo root's ``shared/value_spaces/``).
     The walk stops at the first ancestor containing ``.git`` — a same-named
     yaml lying above the repo must never be silently PUT. Nearest wins.
     """
@@ -1321,7 +1321,7 @@ def _push_field_vocabulary(client: AethisClient, pid: str, project_dir: Path) ->
         expected_fields.append(spec)
         guidance_lines.extend(_field_guidance_lines(key, field))
 
-    # Registry sync BEFORE spec-set (aethis-core#424, design note DX-6): the
+    # Registry sync BEFORE spec-set (design note DX-6): the
     # engine resolves a value_space reference at the spec-set boundary, so
     # every locally-authored space must exist there first — and a pre-#424
     # engine, which ignores unknown ExpectedFieldSpec keys, must be caught
@@ -1902,7 +1902,7 @@ def _report_field_diff(
 ) -> None:
     """After a generate, print pinned-vs-produced field drift loudly.
 
-    For a field pinned to a named ``value_space`` (aethis-core#424) the
+    For a field pinned to a named ``value_space`` the
     expected members come from the engine registry AT THE VERSION THE JOB
     RESULT STAMPED (``value_spaces_resolved``) — never the "pins no
     enum_values ⇒ opts out" path, which on exactly the migrated fields would
@@ -1920,7 +1920,7 @@ def _report_field_diff(
     DS-55) one extra member re-arms the exploit the pin existed to remove, and
     no golden test can catch it — a golden occupying the hostile cell would
     *be* the exploit. Checking keys alone printed "all N pinned field(s) were
-    produced" over exactly that schema five times in a row (aethis-core#421).
+    produced" over exactly that schema five times in a row.
 
     ``ruleset_id`` is the artefact *this* run produced, or ``None`` when the run
     produced none. There is deliberately no fallback to the last recorded id: a
@@ -2093,7 +2093,7 @@ class GenerationOutcome(NamedTuple):
     status: str  # "success" | "failed" | "timeout"
     ruleset_id: Optional[str]
     # Per-field resolved {space, version, space_id} the job stamped at
-    # generation start (aethis-core#424) — what makes the drift report's
+    # generation start — what makes the drift report's
     # registry-aware verification possible. None from engines that predate it.
     value_spaces_resolved: Optional[dict] = None
 
@@ -2147,7 +2147,7 @@ def _resolved_ruleset_id(status_payload: dict) -> Optional[str]:
     ``result_ruleset_id`` is set on the **job**, so it identifies that run's
     artefact. ``latest_ruleset_id`` is set on the **project**, so it identifies
     whatever was generated most recently by anyone — under two generations
-    against one project (aethis-core#420) that is not necessarily this one. The
+    against one project that is not necessarily this one. The
     fallback is kept because an engine may record no id on the job at all, but
     it is a fallback, not an equivalent.
     """
@@ -2310,7 +2310,7 @@ def _poll_until_done(
                 progress.update(task, completed=100)
                 # The job's own id first: `latest_ruleset_id` is a property of
                 # the PROJECT, so under two generations against one project
-                # (aethis-core#420) it can name somebody else's artefact. It
+                # it can name somebody else's artefact. It
                 # stays as the fallback because engines that record nothing on
                 # the job still have to yield something usable.
                 ruleset_id = _resolved_ruleset_id(result)

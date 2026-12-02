@@ -181,7 +181,7 @@ jobs:
         # CHANGELOG section as its notes. Idempotent create-or-skip so a re-run
         # or workflow_dispatch never fails the publish. `--verify-tag` refuses to
         # mint a synthetic tag at HEAD — the Release only ever attaches to the
-        # real published tag (epic aethis-workspace#526, sub-issue #80).
+        # real published tag.
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -209,6 +209,8 @@ jobs:
       - name: Trigger workspace release sync
         env:
           WORKSPACE_SYNC_TOKEN: ${{ secrets.WORKSPACE_SYNC_TOKEN }}
+          # The dispatch endpoint is a secret so the target is never printed.
+          WORKSPACE_DISPATCH_URL: ${{ secrets.WORKSPACE_DISPATCH_URL }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
@@ -216,139 +218,12 @@ jobs:
             echo "WORKSPACE_SYNC_TOKEN not configured; skipping workspace dispatch."
             exit 0
           fi
+          if [[ -z "${WORKSPACE_DISPATCH_URL:-}" ]]; then
+            echo "WORKSPACE_DISPATCH_URL not configured." >&2
+            exit 1
+          fi
           curl -fsS -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $WORKSPACE_SYNC_TOKEN" \
-            https://api.github.com/repos/Aethis-ai/aethis-workspace/dispatches \
+            "$WORKSPACE_DISPATCH_URL" \
             -d "{\"event_type\":\"release-package-published\",\"client_payload\":{\"package\":\"aethis-cli\",\"version\":\"${RELEASE_TAG#v}\",\"tag\":\"$RELEASE_TAG\"}}"
-
-  unstick-downstream:
-    # After a successful publish, find downstream PRs that declared a dependency
-    # on this aethis-cli release via the marker
-    #   <!-- aethis-needs: aethis-cli >= X.Y.Z -->
-    # in their PR body. For each PR whose constraint is satisfied by the just-
-    # published version, post a comment and flip the PR from draft to ready.
-    # The marker convention is documented in
-    #   aethis-workspace/.claude/rules/downstream-unstick.md
-    needs: publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Find and unstick dependent PRs
-        env:
-          # Cross-repo PR mutation needs a token with `pull-requests:write` on
-          # the *target* repo, which the default GITHUB_TOKEN doesn't have.
-          # Reuses the same workspace dispatch token. The consumer repos span
-          # two owners, so the token must reach both; any repo it cannot read is
-          # reported as a warning rather than failing the sweep.
-          GH_TOKEN: ${{ secrets.WORKSPACE_SYNC_TOKEN }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "WORKSPACE_SYNC_TOKEN not configured; skipping unstick."
-            exit 0
-          fi
-          VERSION="${RELEASE_TAG#v}"
-          python3 - "$VERSION" <<'PY'
-          import json, os, re, subprocess, sys
-
-          version = sys.argv[1]
-          marker = re.compile(
-              r"<!--\s*aethis-needs:\s*aethis-cli\s*(>=|==)\s*(\d+\.\d+\.\d+)\s*-->",
-              re.IGNORECASE,
-          )
-
-          # Repos that may carry an `aethis-needs: aethis-cli` marker. They span
-          # two owners, so an owner-scoped query cannot see all of them; each is
-          # queried individually with `gh pr list --repo`, which is genuinely
-          # repo-scoped (unlike `gh search --repo`, whose filter is a query
-          # qualifier against the global search index). The canonical
-          # enumeration lives in the aethis-workspace registry
-          # (`scripts/workspace-repos`), which this repo cannot read, so the
-          # list is declared here; keep the two in step when a consumer is
-          # added.
-          REPOS = [
-              "Aethis-ai/aethis-workspace",
-              "Aethis-ai/form-an",
-              "Aethis-ai/aethis-examples",
-              "Aethis-ai/aethis-examples-internal",
-              "Aethis-ai/aethis-mcp",
-              "Aethis-ai/aethis-sdk-python",
-              "Aethis-ai/tda-server",
-              "Aethis-ai/docs",
-              "Aethis-ai/ok_swift",
-              "Aethis-ai/aethis.ai",
-              "Aethis-ai/aethis.law",
-          ]
-
-          def vtuple(v): return tuple(int(p) for p in v.split("."))
-
-          def gh(*args):
-              out = subprocess.check_output(["gh"] + list(args))
-              return out.decode()
-
-          # No `--search`: the search index does not follow repo-transfer
-          # redirects, so a moved repo returns zero results with exit 0 and is
-          # silently skipped. A plain `gh pr list --repo` follows the redirect
-          # and exits non-zero on a missing repo; the marker regex below is
-          # the real filter.
-          LIMIT = 100
-
-          prs = []
-          unreachable = []
-          for repo in REPOS:
-              try:
-                  out = gh(
-                      "pr", "list",
-                      "--repo", repo,
-                      "--state", "open",
-                      "--json", "number,title,isDraft,url,body",
-                      "--limit", str(LIMIT),
-                  )
-              except subprocess.CalledProcessError as exc:
-                  # Never fail the whole sweep on one unreachable repo, but say
-                  # so loudly — a silent skip is how a consumer stops being
-                  # unstuck without anyone noticing.
-                  print(f"::warning::{repo}: could not be queried (rc={exc.returncode}); skipped")
-                  unreachable.append(repo)
-                  continue
-              listed = json.loads(out)
-              if len(listed) >= LIMIT:
-                  print(f"::warning::{repo}: returned {len(listed)} open PRs (the --limit cap); later PRs were not checked")
-              for pr in listed:
-                  prs.append({**pr, "repo": repo})
-
-          if not prs:
-              print("No open PRs in the listed repos — nothing to unstick.")
-              if unreachable:
-                  print(f"NOTE: {len(unreachable)} repo(s) were unreachable: {', '.join(unreachable)}")
-              sys.exit(0)
-
-          published = vtuple(version)
-          for pr in prs:
-              repo = pr["repo"]
-              num = pr["number"]
-              # The marker regex over the body (fetched in the same call) is
-              # the only filter.
-              body = pr.get("body") or ""
-              m = marker.search(body)
-              if not m:
-                  continue
-              op, required = m.group(1), m.group(2)
-              required_t = vtuple(required)
-              satisfied = (op == "==" and published == required_t) or (op == ">=" and published >= required_t)
-              if not satisfied:
-                  print(f"{repo}#{num}: needs aethis-cli {op} {required}, published {version}; not satisfied")
-                  continue
-              print(f"{repo}#{num}: marker satisfied (needs {op} {required}, got {version}) — unsticking")
-              comment = (
-                  f":unlock: aethis-cli **v{version}** is live on PyPI — "
-                  f"this PR's `aethis-needs: aethis-cli {op} {required}` constraint is satisfied. "
-                  f"Auto-readying for review."
-              )
-              subprocess.check_call(["gh", "pr", "comment", str(num), "-R", repo, "--body", comment])
-              if pr.get("isDraft"):
-                  subprocess.check_call(["gh", "pr", "ready", str(num), "-R", repo])
-          PY

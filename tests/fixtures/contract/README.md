@@ -49,7 +49,7 @@ attaches them.
 | `decide_with_source_references.json` | References nested at `explanation.groups[].criteria[].source_references`. |
 | `explain_with_source_references.json` | The identical DTO at `criteria[].source_references`. |
 | `explain_with_degraded_source_reference.json` | A reference that arrived incomplete — the CLI must show the gap. |
-| `engine_explain_source_contract.json` | Verbatim copy of `aethis-core/tests/contract/fixtures/explain_source_contract.json`: the OpenAPI contract pin the CLI's expectations are checked against. |
+| `engine_explain_source_contract.json` | Verbatim copy of the engine's `explain_source_contract.json` contract fixture: the OpenAPI contract pin the CLI's expectations are checked against. |
 
 Re-copy the last one whenever the engine's contract fixture changes; a drift
 test fails loudly if the CLI's assumptions and the engine's contract diverge.

@@ -326,7 +326,7 @@ def test_changed_source_is_superseded_then_linked_to_replacement(tmp_path):
 
 @pytest.mark.parametrize("legacy_row", [{"raw_sha256": None}, {}], ids=["raw-none", "raw-absent"])
 def test_active_source_without_raw_digest_is_uploaded_not_superseded(tmp_path, legacy_row):
-    # aethis-core#572: a source uploaded before the engine kept raw digests has
+    # A source uploaded before the engine kept raw digests has
     # no raw_sha256. That means "unknown", not "changed": upload it as normal so
     # the engine can reuse the same source id, never supersede it first.
     src = tmp_path / "sources"
@@ -518,7 +518,7 @@ def test_report_field_diff_flags_drift(tmp_path, capsys):
 
 
 # ---------------------------------------------------------------------------
-# Enum member-set drift (aethis-core#421 / DS-55)
+# Enum member-set drift
 #
 # The engine's generator pads a pinned sentinel enum with an extra member. The
 # key-set check above cannot see it: the field IS present, so the CLI printed
@@ -584,7 +584,7 @@ def test_report_field_diff_clean_when_member_sets_match(tmp_path, capsys):
 class TestSectionPinIsOwnFields:
     """A member section's pin universe is its OWN fields.yaml; the rulebook
     overrides shared keys but never extends the pin (found live: the ws#980 P8
-    canary — 5 rulebook-level app.* fields pinned onto referees_identity, which
+    canary — 5 rulebook-level app.* fields pinned onto a section that
     no build ever authored; the loud pin-presence gate then failed every run)."""
 
     def _tree(self, tmp_path, own_fields, rb_fields):

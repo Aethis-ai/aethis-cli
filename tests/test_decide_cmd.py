@@ -23,7 +23,7 @@ def _strip(s: str) -> str:
 # Captured from a real api.aethis.ai response against
 # `aethis/spacecraft-crew-certification` (trimmed to two groups with mixed
 # criterion statuses + a non-empty `unused_facts`). Mirrors the contract in
-# aethis-core/aethis_core/public/routes/decide.py:312-324.
+# the engine's public decide route.
 _REAL_EXPLANATION = {
     "decision": "eligible",
     "decision_path": "species_eligible",

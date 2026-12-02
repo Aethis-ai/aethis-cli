@@ -375,7 +375,7 @@ def make_authed_client(
     For the default ``api_key`` mode this wires the lazy-auth refresh hook so
     a 401 from the server transparently triggers the inline browser sign-in
     flow once before failing. For any other mode (e.g. ``gcloud_id_token``
-    contributed by ``aethis-cli-internal``) the corresponding provider is
+    contributed by a plugin) the corresponding provider is
     selected from the registry and the refresh hook is left unset — those
     providers handle their own token lifetime.
     """
@@ -645,10 +645,10 @@ def credentials_path() -> Path:
 #         base_url: https://api.aethis.ai
 #       new-dev:
 #         api_key: ak_test_...
-#       internal-staging:                     # staff-only (aethis-cli-internal)
-#         base_url: https://aethis-core-internal-staging-...run.app
+#       plugin-staging:                       # needs a plugin auth mode
+#         base_url: https://engine-staging-...run.app
 #         auth_mode: gcloud_id_token
-#         audience: https://aethis-core-internal-staging-...run.app
+#         audience: https://engine-staging-...run.app
 #       anonymous: {}
 #
 # Optional per-profile fields:

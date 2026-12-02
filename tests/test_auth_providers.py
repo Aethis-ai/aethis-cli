@@ -68,7 +68,7 @@ def test_unknown_mode_raises_with_helpful_message() -> None:
     msg = str(exc_info.value)
     assert "gcloud_id_token" in msg
     assert "api_key" in msg  # lists registered modes
-    assert "aethis-cli-internal" in msg
+    assert "install that plugin" in msg
 
 
 def test_unknown_mode_message_lists_plugin_registered_modes() -> None:

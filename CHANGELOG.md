@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.55.2 (2026-12-02)
+
+- Documentation and test examples now use neutral sample data, and a few messages were reworded. Wording only.
+
 ## 0.55.1 (2026-12-01)
 
 - Changelog wording tidied for earlier entries. No change to behaviour.
@@ -53,7 +57,7 @@
 ## 0.53.1 (2026-10-23)
 
 - `aethis generate` and `aethis refine` no longer replace an unchanged source that was uploaded before the engine recorded file digests. The CLI treated the missing digest as a change: it marked the old source superseded and uploaded the file as a new source with a new source id, so citation keys that named the old source stopped matching. A source with no recorded digest is now uploaded normally first. If the engine reports that the file under that name has different content (HTTP 409 `active_filename_has_changed_content`), the CLI replaces the source as before. A source whose recorded digest differs from the local file is replaced as before.
-- Keeping the same source id for an unchanged legacy source needs an engine release containing aethis-core#768. On an older engine the ordinary upload is refused with that 409, so the CLI falls back to replacing the source, which is the 0.53.0 behaviour.
+- Keeping the same source id for an unchanged legacy source needs an engine release that supports this. On an older engine the ordinary upload is refused with that 409, so the CLI falls back to replacing the source, which is the 0.53.0 behaviour.
 
 ## 0.53.0 (2026-10-23)
 
@@ -123,7 +127,7 @@
 
 ## 0.46.0 (2026-10-04)
 
-- `aethis publish` can now set the human-readable name of the ruleset. Pass `--name "Life in the UK"`, or add an optional `display_name:` key to `aethis.yaml`; the flag wins when both are given. The name is shown to end users in rulebook responses. When neither is set the request is unchanged and the engine keeps its default name.
+- `aethis publish` can now set the human-readable name of the ruleset. Pass `--name "Crew Eligibility"`, or add an optional `display_name:` key to `aethis.yaml`; the flag wins when both are given. The name is shown to end users in rulebook responses. When neither is set the request is unchanged and the engine keeps its default name.
 
 ## 0.45.0 (2026-10-03)
 
@@ -429,11 +433,11 @@ and drop them. Projects declaring neither are unaffected.
 
 A member section's field pin is its own contract, not the rulebook's.
 
-- **fix: rulebook-level fields no longer extend a section's pinned field spec.** The merge pinned every rulebook field onto every member section, demanding fields the section's rules never author — and the engine historically dropped them silently (every published `referees_identity` build was missing 3-5 of the rulebook's cross-section fields). With the engine's new loud pin-presence gate, such a generation now correctly fails — which surfaced the over-broad pin on the first live canary run of the named-value-spaces epic. The rulebook's definition still **wins** on keys the section declares itself (the canonical definition is unchanged); it just never adds keys. The drift report's comparison universe changes identically, so it now reports on exactly the section's own contract.
+- **fix: rulebook-level fields no longer extend a section's pinned field spec.** The merge pinned every rulebook field onto every member section, demanding fields the section's rules never author — and the engine historically dropped them silently (published builds were missing 3-5 of the rulebook's cross-section fields). With the engine's new loud pin-presence gate, such a generation now correctly fails — which surfaced the over-broad pin on the first live canary run of the named-value-spaces epic. The rulebook's definition still **wins** on keys the section declares itself (the canonical definition is unchanged); it just never adds keys. The drift report's comparison universe changes identically, so it now reports on exactly the section's own contract.
 
 ## 0.35.0 (2026-08-15)
 
-Named value spaces reach the wire (aethis-core#424, epic aethis-workspace#980 P3). Requires an engine exposing `/api/v1/public/value-spaces` for referenced fields; projects with no `value_space:` pins are unaffected.
+Named value spaces reach the wire. Requires an engine exposing `/api/v1/public/value-spaces` for referenced fields; projects with no `value_space:` pins are unaffected.
 
 - **feat(fields): `value_space:` on a field pin.** `fields.yaml` enum fields may reference a named, versioned value space (e.g. `value_space: <name>/countries`) instead of inlining `enum_values` — the engine expands the members deterministically and the model never authors them. The two are mutually exclusive per field, validated locally; reference-form enums no longer fail the "enum needs enum_values" check.
 - **feat(generate): registry sync before spec-set.** Locally-authored space files (`value_spaces/` or `shared/value_spaces/*.yaml`, wire-form `name/members/provenance`) are PUT to the engine registry before the field spec is pushed, carrying the sync-state base version so a stale checkout gets the engine's 409 ("space moved under you — pull first") instead of silently regressing the shared vocabulary. Any non-2xx aborts before spec-set naming the missing engine capability — an older engine ignores unknown pin keys and would otherwise silently drop the reference.
@@ -529,18 +533,18 @@ why they ship rather than waiting for 1.0.
 
 - **feat: `aethis usage`** — show your rate-limit budget per operation class (decide / generate / author / read / keys / admin) as a table: used / limit / remaining / reset, over the rolling 24h window. `generate` (LLM rule generation) is the scarce class; browsing and status polling (`read`) are effectively unlimited. `--json`/piped emits the raw `/usage` payload. New `AethisClient.usage()`.
 - **feat: remaining generate budget after `aethis generate`.** The CLI now reads the `X-RateLimit-*` response headers (captured on every request as `AethisClient.last_rate_limit`) and, after a generation is queued, prints "N generations left in the current 24h window" — so a 429 is never the first signal. The line turns yellow at ≤5 remaining.
-- Requires aethis-core with the `GET /api/v1/public/usage` endpoint + `X-RateLimit-*` headers live (epic aethis-workspace#552, P2). The public release of this version is held until that surface is live on `api.aethis.ai`.
+- Requires aethis-core with the `GET /api/v1/public/usage` endpoint + `X-RateLimit-*` headers live. The public release of this version is held until that surface is live on `api.aethis.ai`.
 
 ## 0.28.0 (2026-07-20)
 
-- **feat: "what's new" on `aethis update`.** `aethis update` / `aethis update --check` now shows the changelog entries between your installed version and the latest release (titles + notes, newest ≤5, long notes truncated), sourced from the project's GitHub Releases. If the Releases API is unreachable, rate-limited, or has nothing in range, it falls back to a link to the Releases page — the command never errors or hangs on this. The exit-time update banner also gained a "what's new →" link to the same page. Coverage is forward-fill: only releases cut from here on populate the range, so an old install may see a gap. New `update_check._fetch_github_releases()`; the display logic lives in `update_cmd._releases_in_range()` / `_print_whats_new()`. (epic aethis-workspace#537)
-- **ci: cut a GitHub Release on publish.** The `publish` workflow now creates a GitHub Release for each just-published tag, using that version's `CHANGELOG.md` section as the release notes, so the "watch → releases" subscribe channel stays current automatically. Idempotent (create-or-skip on an existing Release) and `--verify-tag` (never mints a synthetic tag). No package/runtime change. (epic aethis-workspace#526)
+- **feat: "what's new" on `aethis update`.** `aethis update` / `aethis update --check` now shows the changelog entries between your installed version and the latest release (titles + notes, newest ≤5, long notes truncated), sourced from the project's GitHub Releases. If the Releases API is unreachable, rate-limited, or has nothing in range, it falls back to a link to the Releases page — the command never errors or hangs on this. The exit-time update banner also gained a "what's new →" link to the same page. Coverage is forward-fill: only releases cut from here on populate the range, so an old install may see a gap. New `update_check._fetch_github_releases()`; the display logic lives in `update_cmd._releases_in_range()` / `_print_whats_new()`.
+- **ci: cut a GitHub Release on publish.** The `publish` workflow now creates a GitHub Release for each just-published tag, using that version's `CHANGELOG.md` section as the release notes, so the "watch → releases" subscribe channel stays current automatically. Idempotent (create-or-skip on an existing Release) and `--verify-tag` (never mints a synthetic tag). No package/runtime change.
 
 ## 0.27.0 (2026-07-19)
 
 - **feat: `aethis review [<project>]`** — the Authoring Coach report for a project. Runs the server-side rubric and prints an authoring score, 2–3 evidence-cited strengths, and the single highest-leverage next improvement (with its docs link and the lever that fixes it). Defaults to the current project in `.aethis/state.json`; pass a `proj_…` id to review any of your projects from anywhere. `--verbose` shows the full per-check table; `--json` (and any piped/`--output json` invocation) emits the raw `ReviewReport`. The deterministic report needs only your API key; `--coach` opts into LLM mentoring prose billed to your own Anthropic key (`ANTHROPIC_API_KEY`). Advisory only — the exit code is always 0 regardless of score. New `AethisClient.review()`.
 - **feat: every request now sends `X-Aethis-Client: cli/<version>`** so the server can attribute per-surface telemetry (CLI vs MCP). The header carries no credentials and no PII, and is set once at client construction for all commands.
-- Requires aethis-core with the `/api/v1/public/projects/{id}/review` endpoint live (epic aethis-workspace#514, P1). The public release of this version is held until that endpoint is live on `api.aethis.ai`.
+- Requires aethis-core with the `/api/v1/public/projects/{id}/review` endpoint live. The public release of this version is held until that endpoint is live on `api.aethis.ai`.
 
 ## 0.26.0 (2026-07-17)
 
@@ -571,7 +575,7 @@ why they ship rather than waiting for 1.0.
   - **`aethis rulebooks set-logic <id> -f rulebook.yaml`** now also accepts a *wrapped* form: when the top-level object carries an `outcome_logic:` key, a sibling `robot_hints:` block is pushed in the same update. A bare Expr AST file (the prior shape) is still accepted unchanged.
   - `robot_hints` is a mapping of beat-name to a natural-language string. Active beats: `general_context`, `preamble`, `session_start`, `postamble`, `session_end`, `stuck`. Reserved beats (accepted, not yet acted on): `persona`, `conversational_style`, `section_transition`. Unknown beat keys and non-string values are rejected client-side with a clear message before the round-trip.
   - New optional `robot_hints` parameter on `AethisClient.create_rulebook()` / `update_rulebook()`; omitted from the request body when not supplied, so calls against an older engine are unaffected.
-  - Requires aethis-core with the rulebook `robot_hints` field (aethis-core#220); mid-deploy to staging at time of writing. Against an engine without it, the field is ignored/rejected server-side.
+  - Requires aethis-core with the rulebook `robot_hints` field; mid-deploy to staging at time of writing. Against an engine without it, the field is ignored/rejected server-side.
 
 ## 0.22.0 (2026-06-16)
 
@@ -668,7 +672,7 @@ why they ship rather than waiting for 1.0.
 
 ## 0.14.0 (2026-05-21)
 
-- **feat(rulebooks): new `aethis rulebooks` command group.** First user-facing surface for the converged 2-term authoring model (workspace PR #64, aethis-core PRs #133-139). A Rulebook is the whole form — the execution unit — that owns a locked field vocabulary, composition logic, rulebook-level test cases, and an integer version history.
+- **feat(rulebooks): new `aethis rulebooks` command group.** First user-facing surface for the converged 2-term authoring model. A Rulebook is the whole form — the execution unit — that owns a locked field vocabulary, composition logic, rulebook-level test cases, and an integer version history.
   - `aethis rulebooks list` — list tenant rulebooks
   - `aethis rulebooks show <id-or-slug>` — full configuration
   - `aethis rulebooks create <name> --domain <d> [--slug ...]` — create draft
@@ -776,7 +780,7 @@ why they ship rather than waiting for 1.0.
 
 ## 0.8.3 (2026-05-06)
 
-- docs: remove Why Aethis section — package README is a reference surface (per aethis.os/positioning/surface-types.md); install / quick start / authentication is the right lead, not a problem statement
+- docs: remove Why Aethis section — package README is a reference surface; install / quick start / authentication is the right lead, not a problem statement
 
 ## 0.8.2 (2026-05-06)
 

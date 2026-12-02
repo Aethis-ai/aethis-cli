@@ -1,7 +1,6 @@
 """`aethis publish --source-targets` — the P2 acceptance criteria as tests.
 
-Spec: `aethis-workspace/docs/specs/2026-07-26-provenance-retained-bytes.md`,
-phase P2 (epic Aethis-ai/aethis-workspace#704, sub-issue aethis-cli#96).
+Provenance-retained-bytes design, phase P2.
 
 EARS lines under test:
 
@@ -63,8 +62,8 @@ def rendered(capsys, monkeypatch):
 
 def _url_entry(**overrides):
     entry = {
-        "url": "https://www.legislation.gov.uk/ukpga/1981/61/schedule/1",
-        "title": "British Nationality Act 1981, Schedule 1",
+        "url": "https://example.org/acts/2000/1/schedule/1",
+        "title": "Example Space Safety Act 2000, Schedule 1",
         "authority": "UK Government",
         "licence": "OGL-UK-3.0",
         "quote": {"exact": "is of full age and capacity"},
@@ -76,10 +75,10 @@ def _url_entry(**overrides):
 def _file_entry(path: Path, **overrides):
     entry = {
         "file": str(path),
-        "title": "Naturalisation booklet AN",
-        "authority": "Home Office",
+        "title": "Crew eligibility handbook",
+        "authority": "Space Agency",
         "licence": "OGL-UK-3.0",
-        "quote": {"exact": "You must have been resident in the UK"},
+        "quote": {"exact": "Crew members must hold a valid flight licence"},
     }
     entry.update(overrides)
     return entry
@@ -265,17 +264,17 @@ def test_publish_with_invalid_targets_makes_no_api_call(tmp_path, monkeypatch):
 
 def test_file_target_uploads_and_cites_the_returned_source_id(tmp_path):
     corpus = _corpus(tmp_path)
-    targets = load_source_targets(_write_targets(tmp_path, {"HO#4": _file_entry(corpus)}))
+    targets = load_source_targets(_write_targets(tmp_path, {"HB#4": _file_entry(corpus)}))
     client = _fake_client(upload_source_id="src_abc123")
 
     wire, resolutions = resolve_source_targets(client, "proj_1", targets)
 
     client.upload_sources.assert_called_once()
     assert client.upload_sources.call_args[0][1] == [corpus]
-    assert wire["HO#4"]["artefact_source_id"] == "src_abc123"
-    assert "url" not in wire["HO#4"]
-    assert wire["HO#4"]["title"] == "Naturalisation booklet AN"
-    assert wire["HO#4"]["quote"] == {"exact": "You must have been resident in the UK"}
+    assert wire["HB#4"]["artefact_source_id"] == "src_abc123"
+    assert "url" not in wire["HB#4"]
+    assert wire["HB#4"]["title"] == "Crew eligibility handbook"
+    assert wire["HB#4"]["quote"] == {"exact": "Crew members must hold a valid flight licence"}
     assert resolutions[0].kind == "artefact"
     assert resolutions[0].reused is False
 
@@ -285,25 +284,25 @@ def test_identical_bytes_already_uploaded_are_reused_not_re_uploaded(tmp_path):
     sha256 comparison is the only thing preventing a duplicate source."""
     corpus = _corpus(tmp_path, body="the exact same bytes")
     digest = hashlib.sha256(corpus.read_bytes()).hexdigest()
-    targets = load_source_targets(_write_targets(tmp_path, {"HO#4": _file_entry(corpus)}))
+    targets = load_source_targets(_write_targets(tmp_path, {"HB#4": _file_entry(corpus)}))
     client = _fake_client(existing_sources=[{"source_id": "src_existing", "raw_sha256": digest}])
 
     wire, resolutions = resolve_source_targets(client, "proj_1", targets)
 
     client.upload_sources.assert_not_called()
-    assert wire["HO#4"]["artefact_source_id"] == "src_existing"
+    assert wire["HB#4"]["artefact_source_id"] == "src_existing"
     assert resolutions[0].reused is True
 
 
 def test_different_bytes_are_uploaded_even_when_sources_exist(tmp_path):
     corpus = _corpus(tmp_path, body="new bytes")
-    targets = load_source_targets(_write_targets(tmp_path, {"HO#4": _file_entry(corpus)}))
+    targets = load_source_targets(_write_targets(tmp_path, {"HB#4": _file_entry(corpus)}))
     client = _fake_client(existing_sources=[{"source_id": "src_other", "raw_sha256": "0" * 64}])
 
     wire, _ = resolve_source_targets(client, "proj_1", targets)
 
     client.upload_sources.assert_called_once()
-    assert wire["HO#4"]["artefact_source_id"] == "src_new1"
+    assert wire["HB#4"]["artefact_source_id"] == "src_new1"
 
 
 def test_two_entries_naming_identical_bytes_upload_once(tmp_path):
@@ -401,30 +400,30 @@ V2_REFERENCE = {
     "target_kind": "artefact",
     "artefact_project_id": "proj_1",
     "artefact_source_id": "src_abc123",
-    "source_id": "HO#4",
-    "title": "Naturalisation booklet AN",
-    "authority": "Home Office",
+    "source_id": "HB#4",
+    "title": "Crew eligibility handbook",
+    "authority": "Space Agency",
     "url": "/api/v1/public/projects/proj_1/sources/src_abc123/raw",
     "content_digest": "sha256:" + "a" * 64,
     "licence": "OGL-UK-3.0",
     "verified_at": "2026-07-27T10:00:00Z",
-    "quote": {"exact": "You must have been resident in the UK"},
+    "quote": {"exact": "Crew members must hold a valid flight licence"},
     "media_type": "pdf",
     "deep_link": "/api/v1/public/projects/proj_1/sources/src_abc123/raw#page=4",
 }
 
 V1_REFERENCE = {
     "schema_version": 1,
-    "source_id": "BNA1981#Sch1",
-    "title": "British Nationality Act 1981",
+    "source_id": "ACT2000#Sch1",
+    "title": "Example Space Safety Act 2000",
     "authority": "UK Government",
-    "url": "https://www.legislation.gov.uk/ukpga/1981/61/schedule/1",
+    "url": "https://example.org/acts/2000/1/schedule/1",
     "content_digest": "sha256:" + "b" * 64,
     "licence": "OGL-UK-3.0",
     "verified_at": "2026-07-27T10:00:00Z",
     "quote": {"exact": "is of full age and capacity"},
     "media_type": "html",
-    "deep_link": "https://www.legislation.gov.uk/ukpga/1981/61/schedule/1#:~:text=is%20of%20full%20age",
+    "deep_link": "https://example.org/acts/2000/1/schedule/1#:~:text=is%20of%20full%20age",
     "snapshot": "sha256:" + "b" * 64,
 }
 
@@ -461,7 +460,7 @@ def test_v1_reference_is_not_labelled_as_an_artefact(rendered):
     assert "uploaded artefact" not in out
     assert "authenticated download" not in out
     assert "snapshot of the fetched page" in out
-    assert "https://www.legislation.gov.uk" in out
+    assert "https://example.org" in out
 
 
 def test_relative_artefact_link_is_not_dressed_up_as_a_url_without_a_base(rendered):
@@ -476,7 +475,7 @@ def test_relative_artefact_link_is_not_dressed_up_as_a_url_without_a_base(render
 
 
 def test_reference_link_joins_only_relative_paths():
-    assert contract.reference_link(V1_REFERENCE, "https://api.aethis.ai").startswith("https://www.legislation")
+    assert contract.reference_link(V1_REFERENCE, "https://api.aethis.ai").startswith("https://example.org")
     assert contract.reference_link(V2_REFERENCE, "https://api.aethis.ai/").startswith(
         "https://api.aethis.ai/api/v1/public/"
     )
@@ -520,7 +519,7 @@ def test_publish_command_uploads_file_targets_and_cites_them(tmp_path, monkeypat
     monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
     _project_dir(tmp_path)
     corpus = _corpus(tmp_path)
-    targets_file = _write_targets(tmp_path, {"HO#4": _file_entry(corpus), "BNA#1": _url_entry()}, name="t.yaml")
+    targets_file = _write_targets(tmp_path, {"HB#4": _file_entry(corpus), "ACT#1": _url_entry()}, name="t.yaml")
 
     client = _fake_client(upload_source_id="src_up1")
     client.run_tests.return_value = {"passed": 1, "failed": 0, "errors": 0, "total": 1}
@@ -531,8 +530,8 @@ def test_publish_command_uploads_file_targets_and_cites_them(tmp_path, monkeypat
 
     assert result.exit_code == 0, result.output
     sent = client.publish.call_args.kwargs["source_targets"]
-    assert sent["HO#4"]["artefact_source_id"] == "src_up1"
-    assert sent["BNA#1"]["url"].startswith("https://")
+    assert sent["HB#4"]["artefact_source_id"] == "src_up1"
+    assert sent["ACT#1"]["url"].startswith("https://")
     out = _ANSI_RE.sub("", result.output)
     assert "Source targets (2)" in out
     assert "authenticated download, never anonymously readable" in out
@@ -576,16 +575,16 @@ RESOLUTION_FAILED_DETAIL = {
     ),
     "failures": [
         {
-            "source_id": "BNA1981#Sch1",
+            "source_id": "ACT2000#Sch1",
             "reason_code": "quote_not_found",
             "message": (
-                "The verbatim quote for 'BNA1981#Sch1' does not occur in the fetched "
+                "The verbatim quote for 'ACT2000#Sch1' does not occur in the fetched "
                 "source. Quotes must be exact text from the source, never a summary "
                 "or paraphrase."
             ),
         },
         {
-            "source_id": "HO#4",
+            "source_id": "HB#4",
             "reason_code": "artefact_unsupported_type",
             "message": (
                 "Source 'src_abc123' has file_type 'unknown' — its bytes cannot be "
@@ -605,7 +604,7 @@ def test_per_key_citation_failures_are_rendered(rendered):
     render_api_error(422, RESOLUTION_FAILED_DETAIL)
     out = rendered()
     assert "2 citation(s) could not be resolved" in out
-    for key in ("BNA1981#Sch1", "HO#4"):
+    for key in ("ACT2000#Sch1", "HB#4"):
         assert key in out
     for reason in ("quote_not_found", "artefact_unsupported_type"):
         assert reason in out
@@ -622,7 +621,7 @@ def test_publish_command_surfaces_per_key_failures(tmp_path, monkeypatch, render
     monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
     _project_dir(tmp_path)
     corpus = _corpus(tmp_path)
-    targets_file = _write_targets(tmp_path, {"HO#4": _file_entry(corpus)}, name="t.yaml")
+    targets_file = _write_targets(tmp_path, {"HB#4": _file_entry(corpus)}, name="t.yaml")
 
     client = _fake_client()
     client.run_tests.return_value = {"passed": 1, "failed": 0, "errors": 0, "total": 1}
@@ -656,7 +655,7 @@ def test_no_upload_note_when_only_url_targets_were_sent(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
     _project_dir(tmp_path)
-    targets_file = _write_targets(tmp_path, {"BNA#1": _url_entry()}, name="t.yaml")
+    targets_file = _write_targets(tmp_path, {"ACT#1": _url_entry()}, name="t.yaml")
 
     client = _fake_client()
     client.run_tests.return_value = {"passed": 1, "failed": 0, "errors": 0, "total": 1}
@@ -716,8 +715,8 @@ def test_publish_warns_loudly_when_no_citations_landed(tmp_path, monkeypatch):
 
 def test_publish_reports_quietly_when_every_citation_landed(tmp_path, monkeypatch):
     client = _fake_client()
-    client.explain.return_value = _explain_with(["BNA#1"])
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry()})
+    client.explain.return_value = _explain_with(["ACT#1"])
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry()})
 
     out = _ANSI_RE.sub("", result.output)
     assert "1 citation(s) attached" in out
@@ -726,19 +725,19 @@ def test_publish_reports_quietly_when_every_citation_landed(tmp_path, monkeypatc
 
 def test_publish_names_only_the_targets_that_did_not_land(tmp_path, monkeypatch):
     client = _fake_client()
-    client.explain.return_value = _explain_with(["BNA#1"])
+    client.explain.return_value = _explain_with(["ACT#1"])
     corpus = _corpus(tmp_path)
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry(), "HO#4": _file_entry(corpus)})
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry(), "HB#4": _file_entry(corpus)})
 
     out = _ANSI_RE.sub("", result.output)
     assert "1 of 2 supplied citation target(s) landed" in out
-    assert "Not attached: HO#4" in out
+    assert "Not attached: HB#4" in out
 
 
 def test_verification_failure_never_fails_a_successful_publish(tmp_path, monkeypatch):
     client = _fake_client()
     client.explain.side_effect = RuntimeError("engine unreachable")
-    result = _publish_with_targets(tmp_path, monkeypatch, client, {"BNA#1": _url_entry()})
+    result = _publish_with_targets(tmp_path, monkeypatch, client, {"ACT#1": _url_entry()})
 
     assert result.exit_code == 0
     out = _ANSI_RE.sub("", result.output)
