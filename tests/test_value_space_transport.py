@@ -1,4 +1,4 @@
-"""Named value-space transport in the CLI (aethis-core#424, design note §10/§13-P3).
+"""Named value-space transport in the CLI (design note §10/§13-P3).
 
 Covers the four CLI obligations of the transport phase:
 
@@ -41,14 +41,14 @@ REFERENCED_FIELDS = """\
 fields:
   - key: pi.nationality
     type: enum
-    value_space: form-an/countries
+    value_space: demo/countries
     question: "What is your nationality?"
   - key: applicant.income
     type: int
 """
 
 SPACE_FILE = """\
-name: form-an/countries
+name: demo/countries
 provenance:
   source:
     package: pycountry
@@ -78,7 +78,7 @@ def _write(path, body: str):
 def _project_with_reference(tmp_path, space_file: bool = True):
     _write(tmp_path / "fields" / "fields.yaml", REFERENCED_FIELDS)
     if space_file:
-        _write(tmp_path / "shared" / "value_spaces" / "form-an__countries.yaml", SPACE_FILE)
+        _write(tmp_path / "shared" / "value_spaces" / "demo__countries.yaml", SPACE_FILE)
     return tmp_path
 
 
@@ -87,7 +87,7 @@ def _project_with_reference(tmp_path, space_file: bool = True):
 
 def test_validate_rejects_both_value_space_and_enum_values():
     errors = generate_cmd.validate_fields_list(
-        [{"key": "pi.nationality", "type": "enum", "value_space": "form-an/countries", "enum_values": ["x"]}]
+        [{"key": "pi.nationality", "type": "enum", "value_space": "demo/countries", "enum_values": ["x"]}]
     )
     assert any("mutually exclusive" in e for e in errors)
 
@@ -96,7 +96,7 @@ def test_validate_accepts_reference_form_enum():
     """P5's flagged defect: today the CLI actively rejects an enum field that
     carries value_space instead of enum_values. Reference-form must be valid."""
     errors = generate_cmd.validate_fields_list(
-        [{"key": "pi.nationality", "type": "enum", "value_space": "form-an/countries"}]
+        [{"key": "pi.nationality", "type": "enum", "value_space": "demo/countries"}]
     )
     assert errors == []
 
@@ -108,7 +108,7 @@ def test_validate_still_rejects_bare_enum():
 
 def test_validate_rejects_value_space_on_non_enum():
     errors = generate_cmd.validate_fields_list(
-        [{"key": "applicant.income", "type": "int", "value_space": "form-an/countries"}]
+        [{"key": "applicant.income", "type": "int", "value_space": "demo/countries"}]
     )
     assert any("value_space" in e for e in errors)
 
@@ -120,13 +120,13 @@ def test_upload_transmits_value_space_on_the_pin(tmp_path):
     project = _project_with_reference(tmp_path)
     client = MagicMock()
     _advertise_field_spec(client)
-    client.put_value_space.return_value = {"name": "form-an/countries", "version": 1, "created": True}
+    client.put_value_space.return_value = {"name": "demo/countries", "version": 1, "created": True}
 
     generate_cmd._upload_field_vocabulary(client, "proj_1", project)
 
     _, expected_fields = client.set_field_spec.call_args.args
     by_key = {f["key"]: f for f in expected_fields}
-    assert by_key["pi.nationality"]["value_space"] == "form-an/countries"
+    assert by_key["pi.nationality"]["value_space"] == "demo/countries"
     assert "enum_values" not in by_key["pi.nationality"]
     assert "value_space" not in by_key["applicant.income"]
 
@@ -135,13 +135,13 @@ def test_registry_sync_puts_before_spec_set(tmp_path):
     project = _project_with_reference(tmp_path)
     client = MagicMock()
     _advertise_field_spec(client)
-    client.put_value_space.return_value = {"name": "form-an/countries", "version": 1, "created": True}
+    client.put_value_space.return_value = {"name": "demo/countries", "version": 1, "created": True}
 
     generate_cmd._upload_field_vocabulary(client, "proj_1", project)
 
     client.put_value_space.assert_called_once()
     kwargs = client.put_value_space.call_args.kwargs
-    assert kwargs["name"] == "form-an/countries"
+    assert kwargs["name"] == "demo/countries"
     assert kwargs["members"] == ["united_kingdom", "france", "germany"]
     assert kwargs["provenance"] == {
         "source": {"package": "pycountry", "version": "26.2.16", "standard": "ISO 3166-1 alpha-3"}
@@ -174,7 +174,7 @@ def test_registry_sync_conflict_aborts_with_engine_detail(tmp_path, capsys):
     project = _project_with_reference(tmp_path)
     client = MagicMock()
     client.put_value_space.side_effect = AethisAPIError(
-        409, "Space 'form-an/countries' moved under you (current version 3, you based on 1) — pull first"
+        409, "Space 'demo/countries' moved under you (current version 3, you based on 1) — pull first"
     )
 
     with pytest.raises(typer.Exit):
@@ -186,15 +186,15 @@ def test_registry_sync_conflict_aborts_with_engine_detail(tmp_path, capsys):
 
 def test_registry_sync_uses_and_records_base_version(tmp_path):
     project = _project_with_reference(tmp_path)
-    write_state(project, {"value_space_sync": {"form-an/countries": 3}})
+    write_state(project, {"value_space_sync": {"demo/countries": 3}})
     client = MagicMock()
     _advertise_field_spec(client)
-    client.put_value_space.return_value = {"name": "form-an/countries", "version": 4, "created": True}
+    client.put_value_space.return_value = {"name": "demo/countries", "version": 4, "created": True}
 
     generate_cmd._upload_field_vocabulary(client, "proj_1", project)
 
     assert client.put_value_space.call_args.kwargs["base_version"] == 3
-    assert read_state(project)["value_space_sync"]["form-an/countries"] == 4
+    assert read_state(project)["value_space_sync"]["demo/countries"] == 4
 
 
 def test_reference_without_local_file_probes_the_engine_then_proceeds(tmp_path, capsys):
@@ -207,7 +207,7 @@ def test_reference_without_local_file_probes_the_engine_then_proceeds(tmp_path, 
     client = MagicMock()
     _advertise_field_spec(client)
     client.get_value_space.return_value = {
-        "name": "form-an/countries",
+        "name": "demo/countries",
         "version": 3,
         "members": ["united_kingdom"],
     }
@@ -215,9 +215,9 @@ def test_reference_without_local_file_probes_the_engine_then_proceeds(tmp_path, 
     generate_cmd._upload_field_vocabulary(client, "proj_1", project)
 
     client.put_value_space.assert_not_called()
-    client.get_value_space.assert_called_once_with("form-an/countries")
+    client.get_value_space.assert_called_once_with("demo/countries")
     client.set_field_spec.assert_called_once()
-    assert "form-an/countries" in _flat(capsys)
+    assert "demo/countries" in _flat(capsys)
 
 
 def test_reference_without_local_file_aborts_when_engine_lacks_it(tmp_path, capsys):
@@ -232,7 +232,7 @@ def test_reference_without_local_file_aborts_when_engine_lacks_it(tmp_path, caps
 
     client.set_field_spec.assert_not_called()
     out = _flat(capsys)
-    assert "form-an/countries" in out
+    assert "demo/countries" in out
     assert "value-spaces" in out or "registry" in out
 
 
@@ -253,17 +253,17 @@ def test_sync_state_is_written_incrementally_per_space(tmp_path):
     """Review advisory (PR #110): a partial-sync abort must not lose the
     versions already recorded — space A's PUT succeeded, so its version is
     on disk even though space B's PUT aborted the run."""
-    fields = REFERENCED_FIELDS + "  - key: res.country\n    type: enum\n    value_space: form-an/regions\n"
+    fields = REFERENCED_FIELDS + "  - key: res.country\n    type: enum\n    value_space: demo/regions\n"
     _write(tmp_path / "fields" / "fields.yaml", fields)
-    _write(tmp_path / "shared" / "value_spaces" / "form-an__countries.yaml", SPACE_FILE)
+    _write(tmp_path / "shared" / "value_spaces" / "demo__countries.yaml", SPACE_FILE)
     _write(
-        tmp_path / "shared" / "value_spaces" / "form-an__regions.yaml",
-        SPACE_FILE.replace("form-an/countries", "form-an/regions"),
+        tmp_path / "shared" / "value_spaces" / "demo__regions.yaml",
+        SPACE_FILE.replace("demo/countries", "demo/regions"),
     )
     client = MagicMock()
 
     def _put(*, name, **kwargs):
-        if name == "form-an/regions":
+        if name == "demo/regions":
             raise AethisAPIError(409, "moved under you — pull first")
         return {"name": name, "version": 7, "created": True}
 
@@ -274,7 +274,7 @@ def test_sync_state_is_written_incrementally_per_space(tmp_path):
 
     # countries sorts before regions, so its successful PUT preceded the
     # abort — and its recorded version must have survived it.
-    assert read_state(tmp_path)["value_space_sync"]["form-an/countries"] == 7
+    assert read_state(tmp_path)["value_space_sync"]["demo/countries"] == 7
 
 
 def test_local_registry_walk_is_bounded_at_the_repo_root(tmp_path):
@@ -285,15 +285,15 @@ def test_local_registry_walk_is_bounded_at_the_repo_root(tmp_path):
     project.mkdir(parents=True)
     (repo / ".git").mkdir()
     # The poisoned file sits ABOVE the repo root.
-    _write(tmp_path / "outside" / "shared" / "value_spaces" / "form-an__countries.yaml", SPACE_FILE)
+    _write(tmp_path / "outside" / "shared" / "value_spaces" / "demo__countries.yaml", SPACE_FILE)
 
     spaces = generate_cmd._local_value_space_files(project)
-    assert "form-an/countries" not in spaces
+    assert "demo/countries" not in spaces
 
     # The same file INSIDE the repo root is found.
-    _write(repo / "shared" / "value_spaces" / "form-an__countries.yaml", SPACE_FILE)
+    _write(repo / "shared" / "value_spaces" / "demo__countries.yaml", SPACE_FILE)
     spaces = generate_cmd._local_value_space_files(project)
-    assert "form-an/countries" in spaces
+    assert "demo/countries" in spaces
 
 
 def test_sync_abort_prints_the_engine_message_not_a_dict_repr(tmp_path, capsys):
@@ -305,7 +305,7 @@ def test_sync_abort_prints_the_engine_message_not_a_dict_repr(tmp_path, capsys):
         409,
         {
             "reason_code": "value_space_moved",
-            "message": "Space 'form-an/countries' moved under you (current version 3, you based on 1) — pull first",
+            "message": "Space 'demo/countries' moved under you (current version 3, you based on 1) — pull first",
             "current_version": 3,
         },
     )
@@ -335,7 +335,7 @@ def test_drift_report_verifies_referenced_field_against_registry(tmp_path, capsy
         ]
     )
     client.get_value_space.return_value = {
-        "name": "form-an/countries",
+        "name": "demo/countries",
         "version": 5,
         "members": ["united_kingdom", "france", "germany"],
     }
@@ -344,12 +344,12 @@ def test_drift_report_verifies_referenced_field_against_registry(tmp_path, capsy
         client,
         "rs_1",
         project,
-        value_spaces_resolved={"pi.nationality": {"space": "form-an/countries", "version": 5, "space_id": "vs_x"}},
+        value_spaces_resolved={"pi.nationality": {"space": "demo/countries", "version": 5, "space_id": "vs_x"}},
     )
 
     out = _flat(capsys)
     # The verified line names the space, the resolved version, and the count.
-    assert "pi.nationality ← form-an/countries@v5 (3 members verified)" in out
+    assert "pi.nationality ← demo/countries@v5 (3 members verified)" in out
     # Resolution happened at the job-stamped version, not the head.
     assert client.get_value_space.call_args.kwargs.get("version") == 5
 
@@ -365,7 +365,7 @@ def test_drift_report_flags_mismatch_on_referenced_field(tmp_path, capsys):
         [{"field_id": "pi.nationality", "enum_values": ["united_kingdom", "narnia"]}, {"field_id": "applicant.income"}]
     )
     client.get_value_space.return_value = {
-        "name": "form-an/countries",
+        "name": "demo/countries",
         "version": 5,
         "members": ["united_kingdom", "france", "germany"],
     }
@@ -374,7 +374,7 @@ def test_drift_report_flags_mismatch_on_referenced_field(tmp_path, capsys):
         client,
         "rs_1",
         project,
-        value_spaces_resolved={"pi.nationality": {"space": "form-an/countries", "version": 5, "space_id": "vs_x"}},
+        value_spaces_resolved={"pi.nationality": {"space": "demo/countries", "version": 5, "space_id": "vs_x"}},
     )
 
     out = _flat(capsys)
@@ -404,7 +404,7 @@ def test_drift_report_flags_version_advance(tmp_path, capsys):
     """C5(d): the space advanced between sync and generation — legal (the
     snapshot resolves the new head), but never invisible."""
     project = _project_with_reference(tmp_path)
-    write_state(project, {"value_space_sync": {"form-an/countries": 4}})
+    write_state(project, {"value_space_sync": {"demo/countries": 4}})
     client = MagicMock()
     client.get_schema.return_value = _schema(
         [
@@ -413,7 +413,7 @@ def test_drift_report_flags_version_advance(tmp_path, capsys):
         ]
     )
     client.get_value_space.return_value = {
-        "name": "form-an/countries",
+        "name": "demo/countries",
         "version": 5,
         "members": ["united_kingdom", "france", "germany"],
     }
@@ -422,7 +422,7 @@ def test_drift_report_flags_version_advance(tmp_path, capsys):
         client,
         "rs_1",
         project,
-        value_spaces_resolved={"pi.nationality": {"space": "form-an/countries", "version": 5, "space_id": "vs_x"}},
+        value_spaces_resolved={"pi.nationality": {"space": "demo/countries", "version": 5, "space_id": "vs_x"}},
     )
 
     out = _flat(capsys)
@@ -434,7 +434,7 @@ def test_drift_report_flags_version_advance(tmp_path, capsys):
 
 
 def test_poll_threads_value_spaces_resolved_into_outcome(monkeypatch, tmp_path):
-    resolved = {"pi.nationality": {"space": "form-an/countries", "version": 5, "space_id": "vs_x"}}
+    resolved = {"pi.nationality": {"space": "demo/countries", "version": 5, "space_id": "vs_x"}}
     client = MagicMock()
     client.get_status.return_value = {
         "job": {
@@ -489,7 +489,7 @@ def test_fields_pull_preserves_value_space_and_never_writes_members(tmp_path, mo
     written = yaml.safe_load((tmp_path / "fields" / "fields.yaml").read_text())
     by_key = {f["key"]: f for f in written["fields"]}
     nat = by_key["pi.nationality"]
-    assert nat["value_space"] == "form-an/countries"
+    assert nat["value_space"] == "demo/countries"
     assert "enum_values" not in nat  # never materialised for a referenced field
     assert by_key["applicant.income"]["type"] == "int"
 
@@ -497,7 +497,7 @@ def test_fields_pull_preserves_value_space_and_never_writes_members(tmp_path, mo
 def test_poll_threads_resolution_on_the_publish_path_too(tmp_path):
     """The auto-publish success return is a SECOND exit — the mutation battery
     caught it dropping the resolution while the no-publish path carried it."""
-    resolved = {"pi.nationality": {"space": "form-an/countries", "version": 5, "space_id": "vs_x"}}
+    resolved = {"pi.nationality": {"space": "demo/countries", "version": 5, "space_id": "vs_x"}}
     client = MagicMock()
     client.get_status.return_value = {
         "job": {

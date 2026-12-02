@@ -244,7 +244,7 @@ def pull(
             # A field pinned to a named value space keeps the reference and
             # NEVER materialises members locally — writing the server's
             # expanded enum_values back would silently un-migrate the field
-            # to inline form on first pull (aethis-core#424, C3).
+            # to inline form on first pull.
             entry.pop("enum_values", None)
         elif entry["type"] == "enum" and sf.get("enum_values"):
             entry["enum_values"] = sf["enum_values"]

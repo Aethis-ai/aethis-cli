@@ -13,7 +13,7 @@ every member ruleset (rulebook wins).
 
 Kept deliberately lightweight: it checks field propagation + the new commands
 round-tripping, not /decide outcome correctness. (Strict enforcement that a
-produced ruleset uses the *pinned* rulebook key is a later phase, aethis-core#194;
+produced ruleset uses the *pinned* rulebook key is a later phase;
 the deterministic merge this CLI performs is unit-tested separately in
 tests/test_generate_fields.py.)
 

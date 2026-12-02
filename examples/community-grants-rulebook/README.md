@@ -54,5 +54,5 @@ uv run pytest tests/e2e/test_rulebook_hierarchy_e2e.py -m manual -v -s
 
 > The exact field *keys* a generation produces are LLM-chosen; strict enforcement
 > that a produced ruleset uses the pinned rulebook key is a later phase
-> (aethis-core#194). The deterministic rulebook-wins merge that this CLI performs
+> (not yet implemented). The deterministic rulebook-wins merge that this CLI performs
 > is covered by the unit test `tests/test_generate_fields.py::test_upload_field_vocabulary_rulebook_wins`.

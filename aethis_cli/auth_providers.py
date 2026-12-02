@@ -9,7 +9,7 @@ Built-in modes:
 * ``api_key`` — ``X-API-Key: <api_key>`` (current default behaviour).
 * ``none`` — anonymous (no auth header). Equivalent to ``unsigned=True``.
 
-Plugins (e.g. ``aethis-cli-internal``) register additional modes at startup
+Plugins (installed separately) register additional modes at startup
 via :func:`register_provider`. The registry is process-local; the public
 package ships no Cloud Run URLs or gcloud logic.
 """
@@ -65,8 +65,8 @@ def get_provider(name: str) -> AuthProvider:
         known = ", ".join(sorted(_PROVIDERS)) or "(none registered)"
         raise UnknownAuthMode(
             f"Unknown auth_mode '{name}'. Available modes: {known}. "
-            "If this is a staff mode (e.g. 'gcloud_id_token'), install "
-            "aethis-cli-internal."
+            "If this mode comes from a plugin (e.g. 'gcloud_id_token'), "
+            "install that plugin."
         )
 
 

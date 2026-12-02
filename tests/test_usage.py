@@ -1,4 +1,4 @@
-"""Tests for `aethis usage` + X-RateLimit header capture (epic aethis-workspace#552)."""
+"""Tests for `aethis usage` + X-RateLimit header capture."""
 
 from __future__ import annotations
 

@@ -215,7 +215,7 @@ def test_rulesets_show_no_live_version(tmp_path, monkeypatch):
     client = MagicMock()
     client.show_ruleset_in_rulebook.return_value = {
         "rulebook_id": "rb_abc",
-        "ruleset_name": "english_language",
+        "ruleset_name": "crew_eligibility",
         "display_name": None,
         "versions": [
             {"bundle_id": "rs_a", "version": "v1", "state": "testing", "created_at": ""},
@@ -223,7 +223,7 @@ def test_rulesets_show_no_live_version(tmp_path, monkeypatch):
         "live_version": None,
     }
     with patch("aethis_cli.client.AethisClient", return_value=client):
-        result = _runner_invoke(["rulesets", "show", "rb_abc", "english_language"])
+        result = _runner_invoke(["rulesets", "show", "rb_abc", "crew_eligibility"])
     assert result.exit_code == 0
     out = _strip(result.output)
     assert "no live version" in out

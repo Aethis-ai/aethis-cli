@@ -4,7 +4,6 @@ on:
   pull_request:
     types: [opened, synchronize]
 
-# See Aethis-ai/aethis-workspace/docs/AUTOMATION_PATTERNS.md for the rules this follows.
 # Kill switch: gh variable set CLAUDE_PR_REVIEW_ENABLED=false
 # Master kill switch: gh variable set AI_AUTOMATIONS_ENABLED=false --org Aethis-ai
 

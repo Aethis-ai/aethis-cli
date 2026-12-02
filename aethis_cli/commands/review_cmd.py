@@ -91,7 +91,7 @@ def review(
     if coach and not anthropic_key:
         warn(
             "--coach needs an Anthropic key (set ANTHROPIC_API_KEY). Proceeding: "
-            "internal keys use the server key; external keys will get a 400."
+            "keys without server-side coach access will get a 400."
         )
 
     client = make_authed_client(api_key, cfg.base_url, anthropic_key=anthropic_key)

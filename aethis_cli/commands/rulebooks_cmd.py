@@ -77,8 +77,8 @@ def _load_yaml_or_json(path: Path) -> Any:
 
 
 # Robot-hint "beats" the engine consumes today, plus the reserved beats it
-# accepts but does not yet act on. Mirrors the aethis-core P1a contract
-# (aethis-core#220). Unknown keys are rejected by the engine (422); we surface
+# accepts but does not yet act on. Mirrors the engine's P1a contract.
+# Unknown keys are rejected by the engine (422); we surface
 # them client-side with a friendlier message before the round-trip.
 _ACTIVE_ROBOT_HINT_BEATS = frozenset(
     {
