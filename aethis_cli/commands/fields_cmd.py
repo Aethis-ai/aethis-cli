@@ -124,7 +124,7 @@ def discover() -> None:
     ``fields.yaml`` are preserved — only genuinely new keys are appended — so
     your hand-authored labels/questions/hints are never clobbered.
 
-    Requires an LLM key (set ``ANTHROPIC_API_KEY``), same as ``aethis generate``.
+    Field discovery requires ``ANTHROPIC_API_KEY`` even when generating with DeepSeek.
     """
     try:
         cfg = load_project_config()

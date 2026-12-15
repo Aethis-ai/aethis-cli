@@ -457,7 +457,8 @@ rather than leaving you to discover it in an inflated pass-rate total.
 | `AETHIS_API_KEY` | Your API key (`ak_live_...`). Bypasses the cached credential and any profile machinery. | Authoring only | — |
 | `AETHIS_PROFILE` | Select a named credential profile (overrides the sticky default; see `aethis profile`). | No | `default` |
 | `AETHIS_BASE_URL` | Override the API host (staff/dev use; staging or self-hosted); `--base-url` sets the same thing. `aethis login` and `aethis account generate` refuse to save a key minted on a server the target profile does not name; use a profile (`aethis profile add <name> --base-url <url>`) or `--no-save` (generate). | No | Active profile's `base_url`, else `https://api.aethis.ai` |
-| `ANTHROPIC_API_KEY` | Forwarded per-request to the generation endpoint when running `aethis generate`. Never stored server-side. | Authoring only | — |
+| `DEEPSEEK_API_KEY` | Default generation and refinement. | Authoring only | — |
+| `ANTHROPIC_API_KEY` | Discovery, coaching and explicitly selected Sonnet generation. | Authoring only | — |
 | `AETHIS_ANTHROPIC_KEY_ENV` | Name of the environment variable holding your Anthropic key, if not `ANTHROPIC_API_KEY`. | No | `ANTHROPIC_API_KEY` |
 | `AETHIS_API_KEY_ENV` | Name of the environment variable holding your Aethis key, if not `AETHIS_API_KEY`. | No | `AETHIS_API_KEY` |
 | `AETHIS_DEEPSEEK_KEY_ENV` | Name of the environment variable holding your DeepSeek key, if not `DEEPSEEK_API_KEY`. | No | `DEEPSEEK_API_KEY` |
