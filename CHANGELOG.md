@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.0 (2026-12-15)
+
+- Generate and refine use DeepSeek Flash by default. Set `DEEPSEEK_API_KEY` or select `--model claude-sonnet-5-5` with an Anthropic key.
+
 ## 0.55.2 (2026-12-02)
 
 - Documentation and test examples now use neutral sample data, and a few messages were reworded. Wording only.

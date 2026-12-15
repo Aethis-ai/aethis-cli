@@ -121,14 +121,11 @@ aethis decide -i '{"space.crew.species": "Human", "space.crew.age": 35, "space.c
 
 See the example's [README](https://github.com/Aethis-ai/aethis-examples/blob/main/spacecraft-crew-certification/README.md) for what each scenario covers.
 
-Generation and refinement accept `--model <id>`. The engine owns the list of
-allowed models and rejects an unknown one with the allowed values; without
-`--model` the engine picks its default. For `--model deepseek-flash`, set `DEEPSEEK_API_KEY`; to use another
-environment variable, name it yourself with `AETHIS_DEEPSEEK_KEY_ENV` (see
-[Which keys are read, and where they go](#which-keys-are-read-and-where-they-go)).
-The DeepSeek credential is sent only with generation.
-This option requires an engine supporting model selection. Live-provider
-validation has passed; the matching engine and CLI releases are still pending.
+Generation and refinement default to `deepseek-flash`. Set `DEEPSEEK_API_KEY`
+or name your own variable with `AETHIS_DEEPSEEK_KEY_ENV`. To use Sonnet,
+pass `--model claude-sonnet-5-5` with `ANTHROPIC_API_KEY` on each invocation.
+Only the selected provider's key is sent with generation. See
+[Which keys are read, and where they go](#which-keys-are-read-and-where-they-go).
 
 ## Commands
 

@@ -57,7 +57,7 @@ _DEEPSEEK_PREFIX = "deepseek-"
 
 def is_deepseek_model(model: Optional[str]) -> bool:
     """True when ``model`` is served by DeepSeek (credential routing only)."""
-    return bool(model) and str(model).strip().startswith(_DEEPSEEK_PREFIX)
+    return model is None or model.strip().startswith(_DEEPSEEK_PREFIX)
 
 
 def _collect_enum(node: Any, schemas: dict, out: set[str], depth: int = 0) -> None:
@@ -639,6 +639,8 @@ class AethisClient:
         if is_deepseek_model(model):
             if self._client.headers.get("X-Anthropic-Key"):
                 raise ValueError("Use a client without an Anthropic key for DeepSeek generation")
+            if deepseek_key and deepseek_key.strip().startswith("sk-ant-"):
+                raise ValueError("An Anthropic key cannot be used for DeepSeek generation")
             if deepseek_key:
                 kwargs["headers"] = {"X-DeepSeek-Key": deepseek_key}
         return self._request("POST", f"/api/v1/public/projects/{project_id}/generate", **kwargs)

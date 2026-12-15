@@ -60,6 +60,7 @@ def _wire(monkeypatch, tmp_path, client) -> None:
     monkeypatch.setattr(generate_cmd, "load_project_config", lambda: cfg)
     monkeypatch.setattr(generate_cmd, "resolve_api_key", lambda _cfg: "ak")
     monkeypatch.setattr(generate_cmd, "resolve_anthropic_key", lambda _cfg: None)
+    monkeypatch.setattr(generate_cmd, "resolve_deepseek_key", lambda _cfg: None)
     monkeypatch.setattr(generate_cmd, "make_authed_client", lambda *_a, **_k: client)
     monkeypatch.setattr(generate_cmd.time, "sleep", lambda *_a, **_k: None)
 

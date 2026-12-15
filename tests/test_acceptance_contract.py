@@ -59,6 +59,7 @@ def _wire_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: MagicMock
     monkeypatch.setattr(generate_cmd, "load_project_config", lambda: cfg)
     monkeypatch.setattr(generate_cmd, "resolve_api_key", lambda _cfg: "key")
     monkeypatch.setattr(generate_cmd, "resolve_anthropic_key", lambda _cfg: None)
+    monkeypatch.setattr(generate_cmd, "resolve_deepseek_key", lambda _cfg: None)
     monkeypatch.setattr(generate_cmd, "make_authed_client", lambda *_args, **_kwargs: client)
 
 

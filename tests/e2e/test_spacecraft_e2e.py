@@ -28,9 +28,7 @@ local escape hatch.
 Requires:
   AETHIS_API_KEY   — developer API key
   AETHIS_BASE_URL  — API base URL (default: https://api.aethis.ai)
-  ANTHROPIC_API_KEY — optional; when set it is passed as the explicit authoring
-                      model via the ``X-Anthropic-Key`` header, so the lane
-                      never silently falls back to a server-default model.
+  DEEPSEEK_API_KEY — authoring credential sent only on generation.
 
 Tunables (env):
   SPACECRAFT_GENERATION_TIMEOUT — poll deadline in seconds (default 300); the
@@ -79,10 +77,7 @@ def _make_client() -> tuple[AethisClient, str]:
     if not api_key:
         pytest.skip("AETHIS_API_KEY not set")
     base_url = os.environ.get("AETHIS_BASE_URL", "https://api.aethis.ai")
-    # Pass the authoring model explicitly (X-Anthropic-Key) when provided, so
-    # the lane pins its own generation model rather than the server default.
-    anthropic_key = os.environ.get("ANTHROPIC_API_KEY") or None
-    return AethisClient(api_key, base_url, anthropic_key=anthropic_key), base_url
+    return AethisClient(api_key, base_url), base_url
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +104,7 @@ def spacecraft_ruleset(spacecraft_fixtures):
     client.add_tests(pid, spacecraft_fixtures["cases"])
 
     # 5. Trigger generation
-    client.generate(pid)
+    client.generate(pid, model="deepseek-flash", deepseek_key=os.environ["DEEPSEEK_API_KEY"])
 
     # 6. Poll until done — bounded by BOTH a wall-clock deadline and an explicit
     # iteration cap, so a wedged generation fails loud instead of hanging.

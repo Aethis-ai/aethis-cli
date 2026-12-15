@@ -39,23 +39,16 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      # Fail loud on a missing secret (a CI lane must report red, never
-      # skip-green). ANTHROPIC_API_KEY is the explicit authoring model this lane
-      # pins; the Clerk creds mint the key the same self-serve way the nightly
-      # lane does.
-      #
-      # NOTE: ANTHROPIC_API_KEY exists on this repo; if a future rotation drops
-      # it, this guard turns the lane RED instead of running against a
-      # server-default model.
+      # Require the generation credential before minting the staging key.
       - name: Guard — required secrets + staging reachable
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           CLERK_SECRET_KEY_DEV_TOOLS: ${{ secrets.CLERK_SECRET_KEY_DEV_TOOLS }}
           CLERK_E2E_DX_USER_ID: ${{ vars.CLERK_E2E_DX_USER_ID }}
         run: |
           set -euo pipefail
           missing=0
-          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then echo "::error::ANTHROPIC_API_KEY secret is not set"; missing=1; fi
+          if [ -z "${DEEPSEEK_API_KEY:-}" ]; then echo "::error::DEEPSEEK_API_KEY secret is not set"; missing=1; fi
           if [ -z "${CLERK_SECRET_KEY_DEV_TOOLS:-}" ]; then echo "::error::CLERK_SECRET_KEY_DEV_TOOLS secret is not set"; missing=1; fi
           if [ -z "${CLERK_E2E_DX_USER_ID:-}" ]; then echo "::error::CLERK_E2E_DX_USER_ID var is not set"; missing=1; fi
           if [ "$missing" -ne 0 ]; then exit 1; fi
@@ -97,7 +90,7 @@ jobs:
       - name: Run spacecraft authoring e2e
         id: pytest
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           # A missing minted key would turn every authoring test into a skip
           # and the lane green; refuse to run without one.

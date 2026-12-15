@@ -54,7 +54,9 @@ def test_client_rejects_provider_key_mix() -> None:
             client.generate("p", model=DEEPSEEK_MODEL, deepseek_key="secret")
     with AethisClient("ak", BASE) as client:
         with pytest.raises(ValueError, match="requires model"):
-            client.generate("p", deepseek_key="secret")
+            client.generate("p", model="claude-sonnet-5-5", deepseek_key="secret")
+        with pytest.raises(ValueError, match="Anthropic key"):
+            client.generate("p", deepseek_key="sk-ant-wrong")
 
 
 @respx.mock
@@ -158,7 +160,7 @@ def test_generation_resolves_only_selected_provider(model, tmp_path, monkeypatch
     monkeypatch.setattr(generate_cmd, "resolve_deepseek_key", deepseek)
     monkeypatch.setattr(generate_cmd, "make_authed_client", factory)
     generate_cmd._run_generate(project_id="p", poll=False, timeout=30, model=model)
-    if model == DEEPSEEK_MODEL:
+    if model in (None, DEEPSEEK_MODEL):
         anthropic.assert_not_called()
         deepseek.assert_called_once()
         assert factory.call_args.kwargs["anthropic_key"] is None
@@ -312,7 +314,7 @@ def test_deepseek_prefix_routes_credentials() -> None:
 
     assert is_deepseek_model(" deepseek-next ")
     assert not is_deepseek_model("claude-sonnet-5-5")
-    assert not is_deepseek_model(None)
+    assert is_deepseek_model(None)
 
 
 def test_unknown_model_with_markup_is_rendered_literally(tmp_path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
