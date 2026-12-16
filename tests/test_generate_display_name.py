@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 import respx
 import typer
@@ -124,7 +125,14 @@ def test_schema_probe_waits_out_a_cold_engine():
     respx.get(f"{BASE}/openapi.json").mock(side_effect=answer)
     with AethisClient("ak", BASE) as client:
         assert "name" in client.generation_mode_request_properties()
-    assert seen and seen[0] >= 30.0
+    assert seen == [60.0]
+
+
+@respx.mock
+def test_schema_probe_timeout_returns_none():
+    respx.get(f"{BASE}/openapi.json").mock(side_effect=httpx.ReadTimeout("cold start"))
+    with AethisClient("ak", BASE) as client:
+        assert client.generation_mode_request_properties() is None
 
 
 def test_unreadable_schema_is_not_reported_as_an_old_engine(tmp_path, monkeypatch, capsys):
@@ -138,5 +146,7 @@ def test_unreadable_schema_is_not_reported_as_an_old_engine(tmp_path, monkeypatc
     out = " ".join(capsys.readouterr().out.split())
     assert "could not be read" in out
     assert "does not accept" not in out
+    client.get_project.assert_not_called()
     client.create_project.assert_not_called()
+    client.upload_sources.assert_not_called()
     client.generate.assert_not_called()
