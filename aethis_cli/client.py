@@ -21,6 +21,10 @@ KeyRefreshCallback = Callable[..., str]
 # True/False (asked, got an answer) and None (asked, could not tell) — the
 # three states a capability probe genuinely has.
 _UNPROBED = object()
+# How long a capability probe waits for /openapi.json. An engine starting from
+# cold can take close to 30 s to serve it; giving up sooner turns "unknown"
+# into a refusal that reads as "your engine is too old".
+_SCHEMA_TIMEOUT = 60.0
 # Distinguishes a caller omitting thinking from explicitly sending JSON null.
 _UNSET = object()
 # Keep this in lockstep with the engine's syntax-only guard. Leading zeroes
@@ -385,7 +389,7 @@ class AethisClient:
             return self._test_replace_support  # type: ignore[return-value]
         answer: Optional[bool]
         try:
-            resp = self._client.get("/openapi.json", timeout=15.0)
+            resp = self._client.get("/openapi.json", timeout=_SCHEMA_TIMEOUT)
             if resp.status_code >= 400:
                 answer = None
             else:
@@ -411,7 +415,7 @@ class AethisClient:
         if self._test_acceptance_contract_support is not _UNPROBED:
             return self._test_acceptance_contract_support  # type: ignore[return-value]
         try:
-            resp = self._client.get("/openapi.json", timeout=15.0)
+            resp = self._client.get("/openapi.json", timeout=_SCHEMA_TIMEOUT)
             schemas = resp.json()["components"]["schemas"] if resp.status_code < 400 else {}
             properties = schemas["AddTestCaseRequest"]["properties"]
             answer: Optional[bool] = {"replace", "contract_version", "expected_review_bindings"}.issubset(properties)
@@ -430,7 +434,7 @@ class AethisClient:
         if self._bundle_contract_support is not _UNPROBED:
             return self._bundle_contract_support  # type: ignore[return-value]
         try:
-            resp = self._client.get("/openapi.json", timeout=15.0)
+            resp = self._client.get("/openapi.json", timeout=_SCHEMA_TIMEOUT)
             resp.raise_for_status()
             paths = resp.json()["paths"]
             answer: Optional[bool] = any(
@@ -476,7 +480,7 @@ class AethisClient:
             return self._field_spec_properties[model]
         answer: Optional[set[str]]
         try:
-            resp = self._client.get("/openapi.json", timeout=15.0)
+            resp = self._client.get("/openapi.json", timeout=_SCHEMA_TIMEOUT)
             if resp.status_code >= 400:
                 answer = None
             else:
@@ -494,7 +498,7 @@ class AethisClient:
         fail closed rather than guess.
         """
         try:
-            resp = self._client.get("/openapi.json", timeout=15.0)
+            resp = self._client.get("/openapi.json", timeout=_SCHEMA_TIMEOUT)
             if resp.status_code >= 400:
                 return None
             schemas = resp.json()["components"]["schemas"]
