@@ -103,3 +103,40 @@ def test_old_engine_is_refused_before_any_project_mutation(tmp_path, monkeypatch
     client.create_project.assert_not_called()
     client.upload_sources.assert_not_called()
     client.generate.assert_not_called()
+
+
+# --- an unreadable schema is not an old engine ------------------------------
+#
+# An engine starting from cold took 28 s to serve /openapi.json. The probe
+# gave up at 15 s, read the timeout as "no name control", and the command told
+# the author the engine does not accept a ruleset name, although the same
+# engine and config had just generated successfully.
+
+
+@respx.mock
+def test_schema_probe_waits_out_a_cold_engine():
+    seen: list[float] = []
+
+    def answer(request):
+        seen.append(request.extensions["timeout"]["read"])
+        return respx.MockResponse(200, json=_schema("mode", "name"))
+
+    respx.get(f"{BASE}/openapi.json").mock(side_effect=answer)
+    with AethisClient("ak", BASE) as client:
+        assert "name" in client.generation_mode_request_properties()
+    assert seen and seen[0] >= 30.0
+
+
+def test_unreadable_schema_is_not_reported_as_an_old_engine(tmp_path, monkeypatch, capsys):
+    _project(tmp_path)
+    client = _engine(SUCCESS)
+    client.generation_mode_request_properties.return_value = None
+    _wire_with_name(monkeypatch, tmp_path, client, LABEL)
+    with pytest.raises(typer.Exit) as rejected:
+        generate_cmd._run_generate(project_id="p", poll=False, timeout=30, no_publish=True)
+    assert rejected.value.exit_code == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert "could not be read" in out
+    assert "does not accept" not in out
+    client.create_project.assert_not_called()
+    client.generate.assert_not_called()

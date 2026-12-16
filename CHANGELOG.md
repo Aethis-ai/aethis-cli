@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.55.3 (2026-12-16)
+
+- `aethis generate` and `aethis refine` no longer refuse a project with `display_name:` because an engine was slow to answer. The CLI reads the engine's API schema to check that it accepts a ruleset name, and it used to give up after 15 seconds. An engine starting from cold can take longer than that, and the timeout was reported as "the target engine does not accept a ruleset name". The CLI now waits up to 60 seconds for the schema, for this check and for its other capability checks. If the schema still cannot be read, the message says so and asks you to retry. An engine that answers without the name control is still refused as before. Nothing is changed on the engine in either case.
+
 ## 0.55.2 (2026-12-02)
 
 - Documentation and test examples now use neutral sample data, and a few messages were reworded. Wording only.

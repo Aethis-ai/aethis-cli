@@ -1524,7 +1524,16 @@ def _run_generate(
     display_name = getattr(cfg, "display_name", None)
     if display_name is not None:
         properties = client.generation_mode_request_properties()
-        if properties is None or "name" not in properties:
+        if properties is None:
+            # Unknown is not unsupported: say which, so a slow or unreachable
+            # engine is retried rather than mistaken for an old one.
+            console.print(
+                "[red]aethis.yaml sets display_name, but the target engine's API schema could not be read, "
+                "so the CLI cannot confirm the engine accepts a ruleset name. Nothing was changed; check the "
+                "engine is reachable and retry.[/red]"
+            )
+            raise typer.Exit(code=1)
+        if "name" not in properties:
             console.print(
                 "[red]aethis.yaml sets display_name, but the target engine does not accept a ruleset name "
                 "at generation time. Stopping before any project, source, guidance, field, or test mutation.[/red]"
