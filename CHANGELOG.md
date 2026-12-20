@@ -4,6 +4,8 @@
 
 - A versioned acceptance contract passed with `--acceptance-contract` may now include `record_lists`: list declarations used only while testing, so cases can exercise a list the ruleset reads but does not itself declare. Each row is sent to the engine exactly as written in the file (same keys, same order, nothing filled in), and on every upload, because a replacement without them clears the rows the engine holds. A contract without `record_lists` is sent and digested exactly as before.
 - Before uploading a contract with `record_lists`, the CLI checks that the engine advertises them. If it does not, the CLI stops before replacing tests or changing the project, with "this engine does not support record_lists in test contracts; upgrade the engine". It never drops them silently. The upload also stops if the engine reports clearing the rows, or reads back rows or a contract digest that differ from the file.
+- A contract without `record_lists` that replaces a project's tests now says so when that cleared rows the project held.
+- `record_lists` at the top of `tests/scenarios.yaml` is refused with the existing "use --acceptance-contract" message, instead of being ignored.
 
 ## 0.55.3 (2026-12-16)
 

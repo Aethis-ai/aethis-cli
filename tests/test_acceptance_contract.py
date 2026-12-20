@@ -399,6 +399,7 @@ def test_wrong_shape_yaml_outcome_is_an_acceptance_error(tmp_path, outcome):
     [
         "contract_version",
         "expected_review_bindings",
+        "record_lists",
         "test_cases",
         "field_values",
         "expected_outcome",

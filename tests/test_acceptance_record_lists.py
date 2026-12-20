@@ -139,6 +139,32 @@ def test_cleared_flag_is_expected_for_a_contract_without_record_lists(respx_mock
     assert "record_lists" not in json.loads(request.content)
 
 
+@pytest.mark.parametrize("probe", [None, False], ids=["unreadable", "not-advertised"])
+def test_record_lists_probe_must_answer_yes_once_the_contract_is_supported(tmp_path, probe):
+    client = MagicMock()
+    client.supports_test_acceptance_contract.return_value = True
+    client.supports_test_record_lists.return_value = probe
+    path = _write_contract(tmp_path, _fixture_contract(with_record_lists=True))
+    with pytest.raises(generate_cmd.AcceptanceContractError, match="does not support record_lists"):
+        generate_cmd._prepare_test_upload(client, tmp_path, acceptance_contract_path=path)
+    _assert_only_capability_probe(client)
+
+
+@pytest.mark.parametrize(("cleared", "shown"), [(True, True), (False, False), (None, False)])
+@respx.mock(base_url=BASE)
+def test_replacement_without_rows_says_when_it_cleared_stored_rows(respx_mock, tmp_path, monkeypatch, cleared, shown):
+    messages: list[str] = []
+    monkeypatch.setattr(generate_cmd, "info", messages.append)
+    response: dict = {"added": 1, "replaced": 1}
+    if cleared is not None:
+        response["record_lists_cleared"] = cleared
+    _upload_against_engine(respx_mock, tmp_path, _fixture_contract(with_record_lists=False), post_response=response)
+    notes = [m for m in messages if "record_lists" in m]
+    assert bool(notes) is shown
+    if shown:
+        assert "cleared" in notes[0]
+
+
 @respx.mock(base_url=BASE)
 def test_contract_without_record_lists_sends_no_key(respx_mock, tmp_path):
     request = _upload_against_engine(respx_mock, tmp_path, _fixture_contract(with_record_lists=False))

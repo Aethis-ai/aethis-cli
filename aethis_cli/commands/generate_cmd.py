@@ -49,6 +49,7 @@ _MAX_RECORD_LISTS = 50
 _KNOWN_CONTRACT_SEMANTIC_KEYS = {
     "contract_version",
     "expected_review_bindings",
+    "record_lists",
     "tests",
     "test_cases",
     "inputs",
@@ -1890,6 +1891,11 @@ def _upload_prepared_test_cases(
             raise AcceptanceContractError(
                 "engine reported that it cleared record_lists although this contract declares them; "
                 "stopping before generation"
+            )
+        if not contract.get("record_lists") and result.get("record_lists_cleared") is True:
+            info(
+                "This contract has no record_lists, so the record_lists the project held were cleared; "
+                "add them to the contract file to keep them"
             )
         readback = client.get_project(pid) or {}
         readback_version = readback.get("authoring_acceptance_contract_version")
