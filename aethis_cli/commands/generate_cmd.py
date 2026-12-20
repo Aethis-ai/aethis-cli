@@ -45,6 +45,7 @@ _MAX_LEGACY_CASES = 100
 _MAX_ACCEPTANCE_ID_LENGTH = 300
 _MAX_ACCEPTANCE_LIST_LENGTH = 500
 _MAX_FIELD_ERROR_MESSAGE_LENGTH = 20000
+_MAX_RECORD_LISTS = 50
 _KNOWN_CONTRACT_SEMANTIC_KEYS = {
     "contract_version",
     "expected_review_bindings",
@@ -293,7 +294,7 @@ def _load_acceptance_contract(path: Path) -> dict[str, Any]:
         raise AcceptanceContractError(f"invalid acceptance contract {path}: {exc}") from exc
     if not isinstance(raw, dict):
         raise AcceptanceContractError("acceptance contract must be a JSON object")
-    unknown = set(raw) - {"contract_version", "test_cases", "expected_review_bindings"}
+    unknown = set(raw) - {"contract_version", "test_cases", "expected_review_bindings", "record_lists"}
     if (
         unknown
         or type(raw.get("contract_version")) is not int
@@ -301,7 +302,8 @@ def _load_acceptance_contract(path: Path) -> dict[str, Any]:
         or "test_cases" not in raw
     ):
         raise AcceptanceContractError(
-            "acceptance contract must contain only contract_version=1, test_cases, and optional expected_review_bindings"
+            "acceptance contract must contain only contract_version=1, test_cases, and optional "
+            "expected_review_bindings and record_lists"
         )
     out = {
         "contract_version": 1,
@@ -309,8 +311,25 @@ def _load_acceptance_contract(path: Path) -> dict[str, Any]:
     }
     if "expected_review_bindings" in raw:
         out["expected_review_bindings"] = _normalise_bindings(raw["expected_review_bindings"])
+    if "record_lists" in raw:
+        out["record_lists"] = _check_record_lists(raw["record_lists"])
     _validate_binding_references(out)
     return out
+
+
+def _check_record_lists(value: Any) -> list[dict[str, Any]]:
+    """Check only the envelope; the rows are passed through exactly as written.
+
+    The engine validates each row and digests the rows verbatim, so the CLI
+    must not reorder, fill in or normalise anything inside them.
+    """
+    if value is None:
+        raise AcceptanceContractError("record_lists must be omitted or an array; null is not valid")
+    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
+        raise AcceptanceContractError("record_lists must be an array of objects")
+    if len(value) > _MAX_RECORD_LISTS:
+        raise AcceptanceContractError(f"record_lists must contain at most {_MAX_RECORD_LISTS} rows")
+    return value
 
 
 def _validate_binding_references(contract: dict[str, Any]) -> None:
@@ -340,6 +359,10 @@ def _acceptance_contract_digest(contract: dict[str, Any]) -> str:
         "expected_review_bindings": contract.get("expected_review_bindings"),
         "test_cases": cases,
     }
+    # Present only when non-empty, exactly as the engine projects it, so a
+    # contract without record lists keeps the digest it always had.
+    if contract.get("record_lists"):
+        payload["record_lists"] = contract["record_lists"]
     try:
         canonical = rfc8785.dumps(payload)
     except (rfc8785.CanonicalizationError, UnicodeEncodeError) as exc:
@@ -468,6 +491,11 @@ def _prepare_test_upload(
             raise AcceptanceContractError(
                 "this engine does not advertise the complete acceptance-contract v1 envelope; "
                 "stopping before replacing tests or changing the project"
+            )
+        if "record_lists" in contract and client.supports_test_record_lists() is not True:
+            raise AcceptanceContractError(
+                "this engine does not support record_lists in test contracts; upgrade the engine "
+                "(stopping before replacing tests or changing the project)"
             )
     else:
         capability = client.supports_test_replace()
@@ -1852,7 +1880,17 @@ def _upload_prepared_test_cases(
         kwargs: dict[str, Any] = {"replace": True, "contract_version": 1}
         if "expected_review_bindings" in contract:
             kwargs["expected_review_bindings"] = contract["expected_review_bindings"]
+        if "record_lists" in contract:
+            kwargs["record_lists"] = contract["record_lists"]
         result = client.add_tests(pid, normalised, **kwargs) or {}
+        # A replacement without record_lists clears the stored rows, so they
+        # are sent on every upload above; an engine reporting that it cleared
+        # them while this contract has rows has lost part of the contract.
+        if contract.get("record_lists") and result.get("record_lists_cleared") is True:
+            raise AcceptanceContractError(
+                "engine reported that it cleared record_lists although this contract declares them; "
+                "stopping before generation"
+            )
         readback = client.get_project(pid) or {}
         readback_version = readback.get("authoring_acceptance_contract_version")
         if (
@@ -1862,6 +1900,7 @@ def _upload_prepared_test_cases(
                 readback.get("expected_review_bindings"),
                 contract.get("expected_review_bindings"),
             )
+            or not _strict_json_equal(readback.get("record_lists"), contract.get("record_lists") or None)
             or readback.get("authoring_acceptance_contract_digest") != prepared.digest
         ):
             raise AcceptanceContractError(
