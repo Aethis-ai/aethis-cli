@@ -344,6 +344,7 @@ class AethisClient:
         *,
         contract_version: Optional[int] = None,
         expected_review_bindings: Any = _UNPROBED,
+        record_lists: Any = _UNPROBED,
     ) -> dict:
         """Upload golden test cases to a project.
 
@@ -366,6 +367,8 @@ class AethisClient:
             body["contract_version"] = contract_version
         if expected_review_bindings is not _UNPROBED:
             body["expected_review_bindings"] = expected_review_bindings
+        if record_lists is not _UNPROBED:
+            body["record_lists"] = record_lists
         return self._request(
             "POST",
             f"/api/v1/public/projects/{project_id}/tests",
@@ -423,6 +426,17 @@ class AethisClient:
             answer = None
         self._test_acceptance_contract_support = answer
         return answer
+
+    def supports_test_record_lists(self) -> Optional[bool]:
+        """Whether the engine advertises ``record_lists`` on a test upload.
+
+        Read from ``AddTestCaseRequest`` in the engine's published schema.
+        ``None`` means the schema could not be read; callers sending
+        ``record_lists`` refuse on anything but ``True``, because an engine
+        that does not model the member would ignore it while replacing tests.
+        """
+        properties = self._schema_properties("AddTestCaseRequest")
+        return None if properties is None else "record_lists" in properties
 
     def supports_bundle_contract(self) -> Optional[bool]:
         """Whether this engine advertises the project bundle-contract route.

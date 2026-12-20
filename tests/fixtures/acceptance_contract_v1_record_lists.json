@@ -1,0 +1,46 @@
+{
+  "contract_version": 1,
+  "test_cases": [
+    {
+      "name": "two visits",
+      "field_values": {
+        "case.anchor": "2025-12-31",
+        "visit.list": {
+          "items": [
+            {"start": "2025-01-01", "end": "2025-01-10"},
+            {"start": "2025-03-01", "end": "2025-03-05"}
+          ],
+          "complete": true
+        }
+      },
+      "expected_outcome": "eligible"
+    }
+  ],
+  "record_lists": [
+    {
+      "sort": "Collection",
+      "label": "Visits été",
+      "key": "visit.list",
+      "input_role": "factual",
+      "items": {
+        "max_items": 300,
+        "fields": {
+          "start": {"sort": "Date", "label": "Start"},
+          "end": {"label": "End", "sort": "Date", "optional": true}
+        }
+      }
+    },
+    {
+      "key": "stay.list",
+      "label": "Stays",
+      "sort": "Collection",
+      "input_role": "factual",
+      "items": {
+        "fields": {
+          "start": {"sort": "Date", "label": "Start"}
+        },
+        "max_items": 50
+      }
+    }
+  ]
+}

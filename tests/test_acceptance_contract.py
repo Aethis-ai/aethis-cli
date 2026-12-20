@@ -64,7 +64,7 @@ def _wire_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: MagicMock
 
 def _assert_only_capability_probe(client: MagicMock) -> None:
     """A rejected local plan may probe support, but must make no other call."""
-    allowed = {"supports_test_acceptance_contract", "supports_test_replace"}
+    allowed = {"supports_test_acceptance_contract", "supports_test_record_lists", "supports_test_replace"}
     assert [call for call in client.method_calls if call[0] not in allowed] == []
 
 
@@ -399,6 +399,7 @@ def test_wrong_shape_yaml_outcome_is_an_acceptance_error(tmp_path, outcome):
     [
         "contract_version",
         "expected_review_bindings",
+        "record_lists",
         "test_cases",
         "field_values",
         "expected_outcome",
