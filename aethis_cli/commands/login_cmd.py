@@ -19,7 +19,7 @@ from aethis_cli.config import (
     set_profile,
 )
 from aethis_cli.errors import ConfigError
-from aethis_cli.output import console, info, success
+from aethis_cli.output import console, format_response_error, info, success
 
 _KEYRING_SERVICE = "aethis-cli"
 _KEYRING_USERNAME = "api_key"
@@ -144,7 +144,10 @@ def run_browser_login(base_url: str, timeout: int = 120, *, profile: Optional[st
         return None
 
     if resp.status_code != 201:
-        console.print(f"[yellow]Key creation failed (HTTP {resp.status_code})[/yellow]")
+        reason = format_response_error(resp)
+        console.print(
+            f"[yellow]Key creation failed (HTTP {resp.status_code}){escape(f': {reason}' if reason else '')}[/yellow]"
+        )
         return None
 
     data = resp.json()
@@ -175,7 +178,7 @@ def _validate_key(api_key: str, base_url: str) -> bool:
 def _prompt_manual_key(base_url: str, *, profile: Optional[str] = None) -> None:
     """Fall back to manual key entry."""
     console.print()
-    console.print("Paste an API key from https://aethis.legal/dashboard/api-keys")
+    console.print("If you already have an API key, paste it here. Press Ctrl-C to stop.")
     api_key = typer.prompt("API key")
     if not api_key.strip():
         console.print("[red]No key entered.[/red]")

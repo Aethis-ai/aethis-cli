@@ -34,7 +34,7 @@ from aethis_cli.config import (
 )
 from aethis_cli.errors import AethisAPIError, ConfigError
 from aethis_cli.output import console, error_panel, success
-from aethis_cli.render import emit, is_json_requested
+from aethis_cli.render import Col, emit, identifier_table, is_json_requested
 
 fields_app = typer.Typer(
     help="Inspect a ruleset's fields and manage the local fields/fields.yaml vocabulary.",
@@ -66,15 +66,25 @@ def _show_fields(ruleset_id: Optional[str]) -> None:
         return
 
     def _build_fields_table() -> Table:
-        table = Table(title=f"Fields — {ruleset_id}")
-        table.add_column("Field ID", style="cyan")
-        table.add_column("Type")
-        table.add_column("Description")
-        table.add_column("Enum values")
-        for f in field_specs:
-            enum_vals = ", ".join(f["enum_values"]) if f.get("enum_values") else ""
-            table.add_row(f["field_id"], f["field_type"], f.get("description") or "", enum_vals)
-        return table
+        columns = [
+            Col("Field ID", identifier=True, style="cyan"),
+            Col("Type"),
+            Col("Description", drop=1),
+            # Only shown when some field has them, to leave room for the ids.
+            Col("Enum values"),
+        ]
+        rows = [
+            [
+                f["field_id"],
+                f["field_type"],
+                f.get("description") or "",
+                ", ".join(f["enum_values"]) if f.get("enum_values") else "",
+            ]
+            for f in field_specs
+        ]
+        if not any(row[-1] for row in rows):
+            columns = columns[:-1]
+        return identifier_table(f"Fields — {ruleset_id}", columns, rows)
 
     emit(field_specs, table=_build_fields_table)
 

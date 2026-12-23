@@ -52,8 +52,8 @@ fields:
 SCENARIOS_YAML_TEMPLATE = """\
 tests:
   # - name: "eligible case"
-  #   inputs: {{field_key: value}}
-  #   expect: {{outcome: eligible}}
+  #   inputs: {applicant.age: 35}
+  #   expect: {outcome: eligible}
 """
 
 GITIGNORE = """\
@@ -131,6 +131,7 @@ def _print_next_steps(name: str, kind: str) -> None:
         console.print("  # edit fields/fields.yaml and guidance/hints.yaml (shared by all rulesets)")
         console.print("  cd rulesets && aethis init <ruleset-name> --kind ruleset")
     else:
+        console.print("  # add your source documents to sources/ (every non-hidden file there is uploaded)")
         console.print("  # edit fields/fields.yaml to declare your field vocabulary")
         console.print("  aethis generate --poll")
         console.print("  aethis test && aethis publish")

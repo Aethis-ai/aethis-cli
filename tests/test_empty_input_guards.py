@@ -47,7 +47,7 @@ def _make_project(tmp_path: Path, *, include_sources: bool, include_tests: bool)
 
 
 def test_generate_with_empty_sources_dir_fails_fast(tmp_path, monkeypatch):
-    """No files in .aethis/sources/ → exit non-zero with a clear message before hitting the API."""
+    """No files in sources/ → exit non-zero with a clear message before hitting the API."""
     project = _make_project(tmp_path, include_sources=False, include_tests=True)
     monkeypatch.chdir(project)
     monkeypatch.setenv("AETHIS_BASE_URL", "http://localhost:8080")  # the user confirms the project's server

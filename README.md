@@ -37,7 +37,12 @@ aethis explain -b <slug-or-ruleset_id>
 
 # Evaluate eligibility against a published ruleset
 aethis decide -b <slug-or-ruleset_id> -i '{"some.field": 35, "other.field": true}'
+
+# Or read the values from a JSON or YAML file
+aethis decide -b <slug-or-ruleset_id> --input @inputs.json
 ```
+
+Pass dates as ISO text, for example `"2025-04-13"`.
 
 ## Authentication
 
@@ -90,7 +95,7 @@ The authoring workflow follows a four-stage loop: discover, synthesise, test, pu
 aethis init
 
 # 2. Add source documents and guidance
-#    (put PDFs/text in .aethis/sources/, hints in .aethis/guidance/hints.yaml)
+#    (put PDFs/text in sources/, hints in guidance/hints.yaml)
 
 # 3. Generate a rule ruleset
 aethis generate
@@ -102,7 +107,7 @@ aethis test
 aethis publish
 ```
 
-`aethis init` runs as a wizard: prompts for a project name (default = current directory), runs sign-in if you're not authed yet, scaffolds `.aethis/`, and prints the next-step ladder. Pass `--no-prompt` for scripted use (it'll fail fast on missing values rather than prompt).
+`aethis init` runs as a wizard: prompts for a project name (default = current directory), runs sign-in if you're not authed yet, scaffolds the project folder (see [Project structure](#project-structure)), and prints the next-step ladder. Pass `--no-prompt` for scripted use (it'll fail fast on missing values rather than prompt).
 
 ## Try the example
 
@@ -270,7 +275,7 @@ Add `contracts/bundle.yaml` to the project folder (beside `fields/` and `tests/`
 
 ### Guidance (project-level)
 
-Project guidance lives in `.aethis/guidance/hints.yaml` and is uploaded by `aethis generate`. These commands manage hints server-side after upload.
+Project guidance lives in `guidance/hints.yaml` and is uploaded by `aethis generate`. These commands manage hints server-side after upload.
 
 | Command | Description |
 |---------|-------------|
@@ -396,15 +401,27 @@ After `aethis init`, your project looks like:
 
 ```
 my-rules/
+  aethis.yaml            # project config
+  sources/               # PDF/text source documents
+  guidance/
+    hints.yaml           # guidance hints
+  fields/
+    fields.yaml          # field vocabulary
+  tests/
+    scenarios.yaml       # test cases
+  .gitignore
   .aethis/
-    aethis.yaml          # project config
-    state.json           # tracked IDs (project, ruleset, job)
-    sources/             # PDF/text source documents
-    guidance/
-      hints.yaml         # guidance hints for the code synthesizer
-    tests/
-      scenarios.yaml     # golden test cases
+    state.json           # tracked IDs (project, ruleset, job); written by the CLI
 ```
+
+### What is uploaded from sources/
+
+`aethis generate`, `aethis refine` and `aethis fields discover` upload the files in
+`sources/`, including those in subfolders, that are new or changed since the last
+upload. They print each file name before sending anything. Hidden files and folders
+(names starting with a dot, such as `.env`) are never uploaded. A link is followed
+only if it leads to a file inside `sources/`. Anything skipped is named with the
+reason. The CLI does not inspect file contents, so keep secrets out of `sources/`.
 
 ### aethis.yaml
 
@@ -581,12 +598,6 @@ The server finishes even if your client disconnects. Wait 10–15 min, then run 
 
 **`aethis publish` fails with "tests are failing"**
 `publish` refuses a ruleset with failing tests. Fix with guidance + regenerate, or pass `--force` (not recommended for production).
-
-**422 Validation error on `aethis decide`**
-`DATE` fields must be passed as **integer ordinals**, not ISO strings. `2025-04-13` → `739354`:
-```bash
-python3 -c "from datetime import date; print(date(2025,4,13).toordinal())"
-```
 
 **`Auth error: …`**
 Your API key is missing, expired, or revoked. Run `aethis login` to mint a new one. (As of v0.6.0 the CLI prompts for sign-in inline when an authenticated command runs without a key; use `--no-prompt` to suppress that in CI.)
