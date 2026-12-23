@@ -22,7 +22,7 @@ from aethis_cli.config import load_client_or_anon, load_client_or_fallback, reso
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success, warn
 from aethis_cli.prompts import confirm_or_abort
-from aethis_cli.render import emit, is_json_requested
+from aethis_cli.render import Col, emit, identifier_table, is_json_requested
 from aethis_cli.source_safeguards import render_source_safeguards
 
 rulesets_app = typer.Typer(
@@ -34,24 +34,28 @@ rulesets_app = typer.Typer(
 
 
 def _build_public_table(rulesets: list[dict]) -> Table:
-    table = Table(title="Public showcase rulesets")
-    table.add_column("Slug", style="cyan")
-    table.add_column("Ruleset ID", style="dim")
-    table.add_column("Name")
-    table.add_column("Description")
-    table.add_column("Fields", justify="right")
-    table.add_column("Rules", justify="right")
-
-    for r in rulesets:
-        table.add_row(
-            r.get("slug") or "[dim]—[/dim]",
+    columns = [
+        # A ruleset with no slug is addressed by its id, so the first column
+        # always holds something `-b` accepts, whichever columns are hidden.
+        Col("Slug or ID", identifier=True, style="cyan"),
+        Col("Ruleset ID", identifier=True, style="dim", drop=5),
+        Col("Name", drop=1),
+        Col("Description", drop=4),
+        Col("Fields", justify="right", drop=2),
+        Col("Rules", justify="right", drop=3),
+    ]
+    rows = [
+        [
+            r.get("slug") or r.get("ruleset_id", ""),
             r.get("ruleset_id", ""),
             r.get("name") or "[dim]—[/dim]",
             r.get("description", "") or "[dim]—[/dim]",
             str(r.get("field_count", 0)),
             str(r.get("rule_count", 0)),
-        )
-    return table
+        ]
+        for r in rulesets
+    ]
+    return identifier_table("Public showcase rulesets", columns, rows)
 
 
 def _list_public(limit: int, offset: int) -> None:
@@ -153,28 +157,29 @@ def list_rulesets(
         return
 
     def _build_project_table() -> Table:
-        table = Table(title=f"Rulesets — {pid}")
-        table.add_column("Ruleset ID", style="cyan")
-        table.add_column("Name")
-        table.add_column("Status")
-        table.add_column("Fields", justify="right")
-        table.add_column("Rules", justify="right")
-        table.add_column("Version")
-        table.add_column("Created")
-        for b in rulesets:
-            s = b.get("status", "")
-            style = "dim" if s == "archived" else None
-            table.add_row(
+        columns = [
+            Col("Ruleset ID", identifier=True, style="cyan"),
+            Col("Name", drop=1),
+            Col("Status"),
+            Col("Fields", justify="right", drop=3),
+            Col("Rules", justify="right", drop=4),
+            Col("Version", drop=5),
+            Col("Created", drop=2),
+        ]
+        rows = [
+            [
                 b["ruleset_id"],
                 b.get("name") or "[dim]—[/dim]",
-                s,
+                b.get("status", ""),
                 str(b.get("total_fields", 0)),
                 str(b.get("total_rules", 0)),
                 b.get("version", ""),
                 b.get("created_at", "")[:10] if b.get("created_at") else "",
-                style=style,
-            )
-        return table
+            ]
+            for b in rulesets
+        ]
+        styles = ["dim" if b.get("status") == "archived" else None for b in rulesets]
+        return identifier_table(f"Rulesets — {pid}", columns, rows, row_styles=styles)
 
     emit(rulesets, table=_build_project_table)
 
@@ -200,21 +205,24 @@ def _list_rulebook_rulesets(rulebook: str) -> None:
         return
 
     def _build_rulebook_table() -> Table:
-        table = Table(title=f"Rulesets in {rulebook}")
-        table.add_column("Ruleset name", style="cyan")
-        table.add_column("Display name")
-        table.add_column("Versions", justify="right")
-        table.add_column("Live version")
-        table.add_column("States seen")
-        for r in rulesets:
-            table.add_row(
+        columns = [
+            Col("Ruleset name", identifier=True, style="cyan"),
+            Col("Display name", drop=1),
+            Col("Versions", justify="right", drop=3),
+            Col("Live version"),
+            Col("States seen", drop=2),
+        ]
+        rows = [
+            [
                 r.get("ruleset_name", ""),
                 r.get("display_name") or "[dim]—[/dim]",
                 str(r.get("version_count", 0)),
                 r.get("live_version") or "[dim]—[/dim]",
                 ", ".join(r.get("states", [])) or "[dim]—[/dim]",
-            )
-        return table
+            ]
+            for r in rulesets
+        ]
+        return identifier_table(f"Rulesets in {rulebook}", columns, rows)
 
     emit(rulesets, table=_build_rulebook_table)
 
@@ -300,22 +308,23 @@ def show_ruleset(
         return
 
     def _build_versions_table() -> Table:
-        table = Table(title="Versions")
-        table.add_column("bundle_id", style="cyan")
-        table.add_column("Version")
-        table.add_column("State")
-        table.add_column("Created")
-        for v in versions:
-            state = v.get("state") or "[dim]—[/dim]"
-            style = "dim" if state == "archived" else None
-            table.add_row(
+        columns = [
+            Col("bundle_id", identifier=True, style="cyan"),
+            Col("Version", drop=1),
+            Col("State"),
+            Col("Created", drop=2),
+        ]
+        rows = [
+            [
                 v.get("bundle_id", ""),
                 v.get("version", ""),
-                state,
+                v.get("state") or "[dim]—[/dim]",
                 (v.get("created_at") or "")[:10],
-                style=style,
-            )
-        return table
+            ]
+            for v in versions
+        ]
+        styles = ["dim" if v.get("state") == "archived" else None for v in versions]
+        return identifier_table("Versions", columns, rows, row_styles=styles)
 
     emit(versions, table=_build_versions_table)
 

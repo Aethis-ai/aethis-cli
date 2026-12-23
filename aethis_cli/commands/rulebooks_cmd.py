@@ -38,13 +38,14 @@ from rich.table import Table
 from aethis_cli import contract
 from aethis_cli.auth_helpers import resolve_cached_key
 from aethis_cli.client import make_anonymous_client
+from aethis_cli.commands._input_values import InputFileError, load_input_file
 from aethis_cli.commands.generate_cmd import check_display_metadata_support
 from aethis_cli.config import load_client_or_fallback, resolve_base_url_with_source
 from aethis_cli.decision_view import print_blocking_errors, print_identity
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success
 from aethis_cli.prompts import confirm_or_abort
-from aethis_cli.render import emit, is_json_requested
+from aethis_cli.render import Col, emit, identifier_table, is_json_requested
 
 rulebooks_app = typer.Typer(
     name="rulebooks",
@@ -147,23 +148,26 @@ def _robot_hints_from_file(file: Optional[Path]) -> Optional[dict[str, str]]:
 
 
 def _build_rulebooks_table(rulebooks: list[dict], title: str = "Rulebooks") -> Table:
-    table = Table(title=title)
-    table.add_column("Slug", style="cyan")
-    table.add_column("Rulebook ID", style="dim")
-    table.add_column("Name")
-    table.add_column("Domain")
-    table.add_column("Status")
-    table.add_column("Rulesets", justify="right")
-    for rb in rulebooks:
-        table.add_row(
-            rb.get("slug") or "[dim]—[/dim]",
+    columns = [
+        Col("Slug or ID", identifier=True, style="cyan"),
+        Col("Rulebook ID", identifier=True, style="dim", drop=4),
+        Col("Name", drop=1),
+        Col("Domain", drop=3),
+        Col("Status"),
+        Col("Rulesets", justify="right", drop=2),
+    ]
+    rows = [
+        [
+            rb.get("slug") or rb.get("rulebook_id", ""),
             rb.get("rulebook_id", ""),
             rb.get("name") or "[dim]—[/dim]",
             rb.get("domain") or "[dim]—[/dim]",
             rb.get("status", ""),
             str(len(rb.get("ruleset_refs", []) or [])),
-        )
-    return table
+        ]
+        for rb in rulebooks
+    ]
+    return identifier_table(title, columns, rows)
 
 
 def _list_public_rulebooks() -> None:
@@ -651,7 +655,10 @@ def decide_rulebook(
     else:
         # `inputs` may be inline JSON or @path syntax.
         if inputs and inputs.startswith("@"):
-            field_values = _load_yaml_or_json(Path(inputs[1:]))
+            try:
+                field_values = load_input_file(inputs)
+            except InputFileError as exc:
+                raise typer.BadParameter(str(exc)) from exc
         else:
             try:
                 field_values = json.loads(inputs or "{}")

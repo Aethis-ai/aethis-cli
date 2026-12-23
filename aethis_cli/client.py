@@ -319,6 +319,13 @@ class AethisClient:
         """
         return self._request("GET", f"/api/v1/public/projects/{project_id}/sources")
 
+    def peek_sources(self, project_id: str) -> Any:
+        """:meth:`list_sources` for a courtesy check: one short request that never
+        starts a sign-in, retries, or replaces the recorded rate-limit budget."""
+        resp = self._client.get(f"/api/v1/public/projects/{project_id}/sources", timeout=5.0)
+        resp.raise_for_status()
+        return resp.json()
+
     def update_source(
         self,
         project_id: str,

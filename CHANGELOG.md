@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.57.0 (2026-12-23)
+
+Security:
+
+- `aethis generate`, `aethis refine` and `aethis fields discover` no longer upload hidden files or folders from `sources/` (names starting with a dot, such as `.env` or `.git`). Before this release every file under `sources/` was sent, and the output gave only a count. If an earlier run uploaded a hidden file and the project still holds it, each of these commands now says so once its own work is done. An uploaded file cannot be deleted with the CLI or the API, so if that file held a secret, replace the secret. The README shows how to stop rule generation reading it; `aethis fields discover` still sends it to the model. If that check cannot run, the CLI says so; the command's result does not change.
+- The name of each source file is printed before it is uploaded.
+- A link in `sources/` that is broken, or leads outside `sources/`, to a hidden file or to a folder, is named with the reason it was skipped. It used to be left out silently. If `sources/` is itself a link, nothing is uploaded and the CLI says why; use a real folder.
+
+Fixed:
+
+- `rulesets list`, `rulesets show`, `projects list`, `rulebooks list` and `fields` never shorten a slug or id. On a narrow terminal, `aethis rulesets list` used to show names such as `aethis/uk-f…`, which no command accepts. The descriptive columns now wrap or are hidden instead, and the table names any it hid. Columns can now differ with the width of the terminal; use `--output json` in scripts.
+- A ruleset or rulebook with no slug now shows its id in the first column.
+- `aethis decide --input @inputs.json` works, as its help said. `@path` reads a JSON or YAML file on both `aethis decide` and `aethis rulebooks decide`, and a missing or malformed file is a clear error.
+- When the server refuses to create a key, `aethis login` prints the server's reason. The prompt that follows no longer links to a page that does not exist.
+- `aethis generate` no longer crashes on the `guidance/hints.yaml` that `aethis init` writes. An empty `hints:` means no hints. The file is now checked before a project is created or anything is uploaded.
+- The example in the scaffolded `tests/scenarios.yaml` works when you uncomment it, and doubled braces in that file give an error with the line number instead of a traceback.
+
+Documentation:
+
+- The README shows the folders `aethis init` creates (`sources/`, `guidance/`, `fields/`, `tests/`), says what is uploaded, and no longer says that dates must be sent as integers. ISO dates such as `"2025-04-13"` work.
+
 ## 0.56.0 (2026-12-20)
 
 - A versioned acceptance contract passed with `--acceptance-contract` may now include `record_lists`: list declarations used only while testing, so cases can exercise a list the ruleset reads but does not itself declare. Each row is sent to the engine exactly as written in the file (same keys, same order, nothing filled in), and on every upload, because a replacement without them clears the rows the engine holds. A contract without `record_lists` is sent and digested exactly as before.

@@ -46,10 +46,11 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Callable, Iterable, Optional, Union
+from typing import Any, Callable, Iterable, Optional, Sequence, Union
 
 import typer
 from rich.table import Table
+from rich.text import Text
 
 from aethis_cli.output import console
 
@@ -222,6 +223,75 @@ def _emit_field_list(fields: list[str]) -> None:
     raise typer.Exit(code=2)
 
 
+@dataclass(frozen=True)
+class Col:
+    """One column of an :func:`identifier_table`.
+
+    ``identifier`` marks a value the user copies into the next command.
+    ``drop`` ranks what to leave out on a narrow terminal: the highest goes
+    first, and 0 is always shown.
+    """
+
+    header: str
+    identifier: bool = False
+    drop: int = 0
+    style: Optional[str] = None
+    justify: Any = "left"
+
+
+# A descriptive column may wrap down to this many characters before a whole
+# column is dropped instead.
+_MIN_TEXT_WIDTH = 10
+
+
+def identifier_table(
+    title: str,
+    columns: Sequence[Col],
+    rows: Sequence[Sequence[str]],
+    *,
+    row_styles: Optional[Sequence[Optional[str]]] = None,
+) -> Table:
+    """Build a table that never cuts characters out of a slug or id.
+
+    Rich shortens a value that does not fit to ``aethis/uk-f…``, which no
+    command accepts. Here descriptive columns wrap, then drop out (and the
+    caption names them), so identifiers stay whole on one line. If the terminal
+    is narrower than the identifiers alone, they continue on the next line.
+    """
+    widths = [
+        max(Text.from_markup(text or "").cell_len for text in [col.header, *(row[i] for row in rows)])
+        for i, col in enumerate(columns)
+    ]
+    shown = list(range(len(columns)))
+
+    def fits() -> bool:
+        # Each column costs two cells of padding and one border, plus the last border.
+        text = sum(widths[i] if columns[i].identifier else min(widths[i], _MIN_TEXT_WIDTH) for i in shown)
+        return text + 3 * len(shown) + 1 <= console.width
+
+    while not fits() and any(columns[i].drop for i in shown):
+        shown.remove(max(shown, key=lambda i: columns[i].drop))
+
+    whole = fits()
+    table = Table(title=title)
+    for i in shown:
+        col = columns[i]
+        table.add_column(
+            col.header,
+            style=col.style,
+            justify=col.justify,
+            overflow="fold",
+            no_wrap=col.identifier and whole,
+        )
+    for n, row in enumerate(rows):
+        table.add_row(*(row[i] for i in shown), style=row_styles[n] if row_styles else None)
+
+    hidden = [col.header for i, col in enumerate(columns) if i not in shown]
+    if hidden:
+        table.caption = f"Hidden to fit: {', '.join(hidden)}. aethis --output json shows everything."
+    return table
+
+
 def emit(
     data: Any,
     *,
@@ -294,11 +364,13 @@ def emit(
 
 
 __all__ = [
+    "Col",
     "PINNED_JSON_FIELDS",
     "OutputFormat",
     "RenderOpts",
     "RUNTIME",
     "LIST_FIELDS_SENTINEL",
     "emit",
+    "identifier_table",
     "is_json_requested",
 ]

@@ -6,9 +6,12 @@ import json
 from typing import Optional
 
 import typer
+from rich.markup import escape
 
 from aethis_cli import contract
+from aethis_cli._terminal_safe import safe_text
 from aethis_cli.commands._id_utils import require_ruleset_id
+from aethis_cli.commands._input_values import InputFileError, load_input_file
 from aethis_cli.config import load_client_or_anon, read_state
 from aethis_cli.decision_view import print_blocking_errors, print_identity, print_sources
 from aethis_cli.errors import AethisAPIError
@@ -17,7 +20,9 @@ from aethis_cli.render import emit, is_json_requested
 
 
 def decide(
-    input_json: str = typer.Option(..., "--input", "-i", help="JSON object of field values"),
+    input_json: str = typer.Option(
+        ..., "--input", "-i", help="Field values: a JSON object, or @path.json to read one from a file"
+    ),
     ruleset_id: Optional[str] = typer.Option(
         None,
         "--ruleset-id",
@@ -58,7 +63,8 @@ def decide(
         aethis --output json decide -b aethis/spacecraft-crew-certification -i '{...}' --include-graph-overlay
         aethis decide -i '{...}'         # uses ruleset from .aethis/state.json
 
-    Input is a JSON object mapping field IDs to values. Use `aethis fields -b <ruleset>`
+    Input is a JSON object mapping field IDs to values, inline or as @path to a
+    .json, .yaml or .yml file. Use `aethis fields -b <ruleset>`
     to see which fields are available. Use --explain to see the reasoning trace.
     """
     cfg, client = load_client_or_anon()
@@ -76,7 +82,10 @@ def decide(
     require_ruleset_id(ruleset_id)
 
     try:
-        field_values = json.loads(input_json)
+        field_values = load_input_file(input_json) if input_json.startswith("@") else json.loads(input_json)
+    except InputFileError as e:
+        console.print(f"[red]{escape(safe_text(str(e)))}[/red]")
+        raise typer.Exit(code=1)
     except json.JSONDecodeError as e:
         console.print(f"[red]Invalid JSON: {e}[/red]")
         raise typer.Exit(code=1)

@@ -9,7 +9,7 @@ from aethis_cli.config import load_client_or_fallback
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success
 from aethis_cli.prompts import confirm_or_abort
-from aethis_cli.render import emit, is_json_requested
+from aethis_cli.render import Col, emit, identifier_table, is_json_requested
 
 projects_app = typer.Typer(
     name="projects",
@@ -46,24 +46,25 @@ def list_projects(
         return
 
     def _build_projects_table() -> Table:
-        table = Table(title="Projects")
-        table.add_column("Project ID", style="cyan")
-        table.add_column("Name")
-        table.add_column("Status")
-        table.add_column("Ruleset")
-        table.add_column("Created")
-        for p in projects:
-            status = p.get("status", "")
-            style = "dim" if status == "archived" else None
-            table.add_row(
+        columns = [
+            Col("Project ID", identifier=True, style="cyan"),
+            Col("Name", drop=1),
+            Col("Status", drop=2),
+            Col("Ruleset", identifier=True),
+            Col("Created", drop=3),
+        ]
+        rows = [
+            [
                 p["project_id"],
                 p["name"],
-                status,
+                p.get("status", ""),
                 p.get("latest_ruleset_id") or "",
                 p.get("created_at", "")[:10] if p.get("created_at") else "",
-                style=style,
-            )
-        return table
+            ]
+            for p in projects
+        ]
+        styles = ["dim" if p.get("status") == "archived" else None for p in projects]
+        return identifier_table("Projects", columns, rows, row_styles=styles)
 
     emit(projects, table=_build_projects_table)
     if not is_json_requested():

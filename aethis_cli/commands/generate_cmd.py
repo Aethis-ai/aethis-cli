@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -80,6 +82,11 @@ def _unique_mapping(loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool 
         if key_node.tag == "tag:yaml.org,2002:merge":
             continue
         key = loader.construct_object(key_node, deep=deep)
+        if isinstance(key, (dict, list, set)):
+            line = key_node.start_mark.line + 1
+            raise yaml.YAMLError(
+                f"line {line}: a key must be plain text; check for doubled braces such as {{{{key: value}}}}"
+            )
         if key in explicit:
             raise yaml.YAMLError(f"duplicate key {key!r}")
         explicit.add(key)
@@ -544,13 +551,119 @@ def _upload_counts(response: dict) -> UploadSummary:
     return UploadSummary(new=new, reused=reused)
 
 
-def _collect_source_files(project_dir: Path) -> list[Path]:
-    """Every file under the project's ``sources/`` dir (symlink-escape guarded)."""
+class SourceScan(NamedTuple):
+    """What a run would upload from ``sources/``, and what it leaves out and why."""
+
+    files: list[Path]
+    skipped: list[tuple[str, str]]
+
+
+def _hidden(relative: Path) -> bool:
+    return any(part.startswith(".") for part in relative.parts)
+
+
+def _scan_source_files(project_dir: Path) -> SourceScan:
+    """Decide which files under ``sources/`` are uploaded.
+
+    Hidden files and folders (any name starting with a dot) are never uploaded,
+    including through a link: ``.env`` and editor or version-control files are
+    not source documents. A link is followed only to a file inside ``sources/``.
+    ``sources/`` itself must be a real folder for the same reason. Everything left
+    out is returned with a reason so the caller can say so.
+    """
     sources_dir = project_dir / "sources"
+    if sources_dir.is_symlink():
+        return SourceScan([], [("", "the folder is itself a link; use a real folder")])
     if not sources_dir.is_dir():
-        return []
+        return SourceScan([], [])
     root = sources_dir.resolve()
-    return sorted(f for f in sources_dir.rglob("*") if f.is_file() and f.resolve().is_relative_to(root))
+    files: list[Path] = []
+    skipped: dict[str, str] = {}
+    for path in sorted(sources_dir.rglob("*")):
+        relative = path.relative_to(sources_dir)
+        if _hidden(relative):
+            # Name a hidden folder once, not every file inside it.
+            first = next(i for i, part in enumerate(relative.parts) if part.startswith("."))
+            skipped[str(Path(*relative.parts[: first + 1]))] = "hidden"
+            continue
+        try:
+            target = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            skipped[str(relative)] = "the link is broken"
+            continue
+        if not target.is_relative_to(root):
+            skipped[str(relative)] = "the link points outside sources/"
+        elif _hidden(target.relative_to(root)):
+            skipped[str(relative)] = "the link points to a hidden file"
+        elif path.is_symlink() and target.is_dir():
+            skipped[str(relative)] = "linked folders are not followed"
+        elif path.is_file():
+            files.append(path)
+    return SourceScan(files, list(skipped.items()))
+
+
+def _printable_source(name: str) -> str:
+    if len(name) > 120:  # keep both ends: the folder and the extension identify a file
+        name = f"{name[:70]}…{name[-49:]}"
+    return escape(safe_text(f"sources/{name}"))
+
+
+def _warn_skipped_sources(skipped: list[tuple[str, str]]) -> None:
+    for name, reason in skipped:
+        warn(f"Not uploading {_printable_source(name)}: {reason}")
+
+
+# Only the order of the list depends on this; every hidden file is reported.
+_LOOKS_SECRET = re.compile(
+    r"(^|/)\.env|credential|secret|token|passw|netrc|npmrc|(^|/)id_(rsa|dsa|ecdsa|ed25519)|keys?$|\.(pem|p12|pfx)$",
+    re.IGNORECASE,
+)
+_HIDDEN_SHOWN = 20
+
+
+def _report_hidden_on_server(client: AethisClient, pid: str, project_dir: Path) -> None:
+    """Name the hidden files the project still holds from releases before 0.57.0.
+
+    Best effort, and only ever prints: callers run it once their own work is
+    done, and no failure here may reach them. The server keeps only a file's own
+    name, so one from a hidden folder (``.git/config``) is recognised through the
+    local ledger.
+    """
+    try:
+        uploaded = [Path(name) for name in read_state(project_dir).get("uploaded_sources") or {}]
+        found = []
+        for source in client.peek_sources(pid)["sources"]:
+            filename = source["filename"]
+            names = [str(path) for path in uploaded if path.name == filename and _hidden(path)]
+            if not names and not filename.startswith("."):
+                continue
+            label = " or ".join(_printable_source(name) for name in names[:3] or [filename])
+            if any(path.name == filename and not _hidden(path) for path in uploaded):
+                label += " or a visible file of the same name"
+            read = source.get("included_in_generation", source.get("status") == "active")
+            secret = any(_LOOKS_SECRET.search(name) for name in [filename, *names])
+            line = (
+                f"{label} ({escape(safe_text(source['source_id']))}): {'' if read else 'not '}read by rule generation"
+            )
+            found.append((not secret, not read, line))
+        if not found:
+            return
+        found.sort()
+        warn(f"Project {escape(safe_text(pid))} still holds hidden files uploaded by an earlier run:")
+        for _secret, _read, line in found[:_HIDDEN_SHOWN]:
+            console.print(f"    {line}", highlight=False)
+        if len(found) > _HIDDEN_SHOWN:
+            console.print(f"    and {len(found) - _HIDDEN_SHOWN} more", highlight=False)
+        warn(
+            "If any of them held a secret, replace that secret now. "
+            "An uploaded file cannot be deleted with the CLI or the API, and archiving the project keeps it. "
+            "'aethis fields discover' sends every file in the project to the model, including these. "
+            "To stop rule generation reading them, see "
+            "https://github.com/Aethis-ai/aethis-cli#hidden-files-uploaded-by-an-earlier-version"
+        )
+    except Exception as exc:  # noqa: BLE001 — a courtesy check must never fail the command
+        with contextlib.suppress(Exception):
+            warn(f"Could not check for hidden files uploaded by an earlier run ({type(exc).__name__}).")
 
 
 def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[str] = None) -> str:
@@ -584,7 +697,8 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     re-push unchanged sources. Edited files replace their active same-name
     predecessor through the engine's reversible source lifecycle.
     """
-    files = _collect_source_files(project_dir)
+    files, skipped = _scan_source_files(project_dir)
+    _warn_skipped_sources(skipped)
     if not files:
         return UploadSummary(new=0, reused=0)
     root = (project_dir / "sources").resolve()
@@ -598,6 +712,11 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
         ledger[rel] = mtime
     if not to_upload:
         return UploadSummary(new=0, reused=0)
+
+    # Named before anything is sent, so an unexpected file is visible.
+    info(f"Uploading {len(to_upload)} source file(s):")
+    for f in to_upload:
+        console.print(f"    {_printable_source(str(f.relative_to(project_dir / 'sources')))}", highlight=False)
 
     listed = client.list_sources(pid) or {}
     active_by_filename = {
@@ -668,6 +787,24 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     write_state(project_dir, {"uploaded_sources": ledger})
     info(f"Sources: {summary.new} new, {summary.reused} reused")
     return summary
+
+
+def _load_hints(path: Path) -> list:
+    """The hints in a guidance file. ``hints:`` with nothing under it means none."""
+    if not path.exists():
+        return []
+    raw = _load_yaml_file(path)
+    hints = raw.get("hints") if isinstance(raw, dict) else raw
+    if hints is None:
+        return []
+    if not isinstance(raw, dict) or not isinstance(hints, list):
+        console.print(f"[red]{escape(str(path))} must contain a 'hints:' list.[/red]")
+        raise typer.Exit(code=1)
+    for number, hint in enumerate(hints, start=1):
+        if hint and not isinstance(hint, (str, dict)):
+            console.print(f"[red]{escape(str(path))}: hint {number} must be text, or a mapping with 'text:'.[/red]")
+            raise typer.Exit(code=1)
+    return hints
 
 
 def _load_yaml_file(path: Path) -> dict:
@@ -1571,7 +1708,9 @@ def _run_generate(
 
     # Fail-fast on empty sources: generation without any source documents wastes
     # 60-120s on the server and produces a cryptic LLM failure.
-    if not _collect_source_files(project_dir):
+    scan = _scan_source_files(project_dir)
+    if not scan.files:
+        _warn_skipped_sources(scan.skipped)
         console.print(
             f"[red]No source documents found in {project_dir / 'sources'}.[/red]\n"
             "[dim]Add at least one source file (.md, .txt, .pdf) before running 'aethis generate'.[/dim]"
@@ -1586,6 +1725,7 @@ def _run_generate(
         # Local field validation first: nothing below may reach the engine
         # (guidance accumulates on the project) for a vocabulary that is invalid.
         _validate_project_fields(project_dir)
+        hints = _load_hints(project_dir / "guidance" / "hints.yaml")
         # The bundle contract is checked before any engine call: a malformed
         # file, or an engine that cannot hold it, must not leave a half-sent run.
         bundle_contract = _load_bundle_contract(project_dir)
@@ -1616,32 +1756,21 @@ def _run_generate(
         # Upload new/changed source files (idempotent across invocations).
         _upload_sources(client, pid, project_dir)
 
-        # Upload guidance hints
-        hints_path = project_dir / "guidance" / "hints.yaml"
-        if hints_path.exists():
-            if hints_path.stat().st_size > 1_000_000:
-                console.print(f"[red]{hints_path} exceeds 1 MB limit[/red]")
-                raise typer.Exit(code=1)
-            try:
-                raw = yaml.safe_load(hints_path.read_text()) or {}
-            except yaml.YAMLError as e:
-                console.print(f"[red]Invalid YAML in {hints_path}: {e}[/red]")
-                raise typer.Exit(code=1)
-            hints = raw.get("hints", [])
-            count = 0
-            for hint in hints:
-                if not hint:
-                    continue
-                if isinstance(hint, str):
-                    client.add_guidance(pid, hint)
-                else:
-                    text = hint.get("text", "")
-                    if text:
-                        process_type = hint.get("process_type", "rule_generation")
-                        client.add_guidance(pid, text, process_type=process_type)
-                count += 1
-            if count:
-                info(f"Added {count} guidance hint(s)")
+        # Upload guidance hints (read and checked above, before any project write)
+        count = 0
+        for hint in hints:
+            if not hint:
+                continue
+            if isinstance(hint, str):
+                client.add_guidance(pid, hint)
+            else:
+                text = hint.get("text", "")
+                if text:
+                    process_type = hint.get("process_type", "rule_generation")
+                    client.add_guidance(pid, text, process_type=process_type)
+            count += 1
+        if count:
+            info(f"Added {count} guidance hint(s)")
 
         # Propagate rulebook-level guidance + push the field vocabulary. A field
         # (e.g. date of birth) defined once at the rulebook level flows down here
@@ -1685,6 +1814,9 @@ def _run_generate(
             _noun = "generation" if _rem == 1 else "generations"
             _style = "yellow" if _rem <= 5 else "dim"
             console.print(f"[{_style}]{_rem} {_noun} left in the current 24h window.[/{_style}]")
+
+        # After the job is queued, and before any wait so it is seen in time.
+        _report_hidden_on_server(client, pid, project_dir)
 
         if not poll:
             if bundle_digest:

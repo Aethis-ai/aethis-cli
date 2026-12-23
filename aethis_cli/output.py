@@ -7,6 +7,7 @@ import os
 import httpx
 from rich.console import Console
 
+from aethis_cli._terminal_safe import safe_text
 from aethis_cli.errors import AethisAPIError
 
 console = Console()
@@ -47,6 +48,27 @@ def format_error_detail(detail: object) -> str:
         message = detail.get("message") or detail.get("error") or "Request denied"
         return f"{message} (reason={reason}, action={action}, missing={missing_str})"
     return str(detail)
+
+
+def format_response_error(resp: httpx.Response) -> str:
+    """The server's own explanation of a failed response, as one printable line.
+
+    Returns "" when the body explains nothing (empty, or an HTML error page).
+    The result is plain text: escape it before printing it as Rich markup.
+    """
+    try:
+        body = resp.json()
+    except ValueError:
+        text = resp.text.strip()
+        return "" if text.startswith("<") else safe_text(text)[:500]
+    detail = body.get("detail", body.get("message") or body.get("error")) if isinstance(body, dict) else body
+    if not detail:
+        return ""
+    if isinstance(detail, dict) and not ({"reason_code", "action", "missing_permissions"} & detail.keys()):
+        message = detail.get("message") or detail.get("error")
+        if message:
+            return safe_text(message)[:500]
+    return safe_text(format_error_detail(detail))[:500]
 
 
 def render_failure_list(detail: object) -> None:
