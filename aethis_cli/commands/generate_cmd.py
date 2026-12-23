@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -30,7 +32,7 @@ from aethis_cli.config import (
     resolve_deepseek_key,
     write_state,
 )
-from aethis_cli.errors import AethisAPIError, AuthRequired, ConfigError
+from aethis_cli.errors import AethisAPIError, ConfigError
 from aethis_cli.generation_status import format_poll_description
 from aethis_cli.output import console, error_panel, info, render_transport_error, success, warn
 from aethis_cli.source_safeguards import render_source_safeguards
@@ -611,86 +613,57 @@ def _warn_skipped_sources(skipped: list[tuple[str, str]]) -> None:
         warn(f"Not uploading {_printable_source(name)}: {reason}")
 
 
-class HiddenOnServer(NamedTuple):
-    """A source the server holds that came, or may have come, from a hidden file."""
-
-    label: str
-    source_id: str
-    in_generation: bool
-
-
-def _parse_sources(response: Any) -> list[dict]:
-    """The entries of a source listing, or an API error when it is malformed."""
-    sources = response.get("sources") if isinstance(response, dict) else None
-    if not isinstance(sources, list) or not all(
-        isinstance(source, dict) and isinstance(source.get("filename"), str) for source in sources
-    ):
-        raise AethisAPIError(502, "The server returned a malformed source list.")
-    return sources
-
-
-def _hidden_on_server(ledger: Mapping, sources: list[dict], files: list[Path]) -> list[HiddenOnServer]:
-    """Hidden files the server still holds, those rule generation reads first.
-
-    The server keeps only a file's own name, so a file from a hidden folder
-    (``.git/config``) is recognised through the local ledger. A visible file can
-    share that name; its digest rules it out, and otherwise the label says so.
-    """
-    in_ledger: dict[str, list[str]] = {}
-    visible = {path.name for path in files}
-    for name in ledger:
-        if _hidden(Path(name)):
-            in_ledger.setdefault(Path(name).name, []).append(name)
-        else:
-            visible.add(Path(name).name)
-    found = []
-    for source in sources:
-        filename = source["filename"]
-        if not (filename.startswith(".") or filename in in_ledger):
-            continue
-        labels = [_printable_source(name) for name in in_ledger.get(filename, [filename])[:3]]
-        if filename in visible:
-            digest = source.get("raw_sha256")
-            if any(path.name == filename and hashlib.sha256(path.read_bytes()).hexdigest() == digest for path in files):
-                continue
-            labels.append("a visible file of the same name")
-        in_generation = bool(source.get("included_in_generation", source.get("status", "active") == "active"))
-        found.append(HiddenOnServer(" or ".join(labels), str(source.get("source_id")), in_generation))
-    return sorted(found, key=lambda item: not item.in_generation)
-
-
+# Only the order of the list depends on this; every hidden file is reported.
+_LOOKS_SECRET = re.compile(
+    r"(^|/)\.env|credential|secret|token|passw|netrc|npmrc|(^|/)id_(rsa|dsa|ecdsa|ed25519)|keys?$|\.(pem|p12|pfx)$",
+    re.IGNORECASE,
+)
 _HIDDEN_SHOWN = 20
 
 
-def _warn_hidden_on_server(pid: str, found: list[HiddenOnServer]) -> None:
-    if not found:
-        return
-    warn(f"Project {escape(safe_text(pid))} still holds hidden files uploaded by an earlier run:")
-    for item in found[:_HIDDEN_SHOWN]:
-        use = "read by rule generation" if item.in_generation else "not read by rule generation"
-        console.print(f"    {item.label} ({escape(safe_text(item.source_id))}): {use}", highlight=False)
-    if len(found) > _HIDDEN_SHOWN:
-        console.print(f"    and {len(found) - _HIDDEN_SHOWN} more", highlight=False)
-    warn(
-        "If any of them held a secret, replace that secret now. "
-        "An uploaded file cannot be deleted with the CLI or the API, and archiving the project keeps it. "
-        "'aethis fields discover' sends every file in the project to the model, including these. "
-        "To stop rule generation reading them, see "
-        "https://github.com/Aethis-ai/aethis-cli#hidden-files-uploaded-by-an-earlier-version"
-    )
+def _report_hidden_on_server(client: AethisClient, pid: str, project_dir: Path) -> None:
+    """Name the hidden files the project still holds from releases before 0.57.0.
 
-
-def _warn_hidden_check_failed(ledger: Mapping, error: Exception) -> None:
-    if isinstance(error, AethisAPIError):
-        reason = f"HTTP {error.status_code}" if error.status_code >= 400 else "unreadable answer"
-    else:
-        reason = type(error).__name__
-    warn(f"Could not check whether the project still holds hidden files from an earlier run ({reason}). Continuing.")
-    names = [name for name in ledger if _hidden(Path(name))]
-    if names:
-        shown = ", ".join(_printable_source(name) for name in names[:5])
-        more = f" and {len(names) - 5} more" if len(names) > 5 else ""
-        warn(f"An earlier run uploaded {shown}{more}. If any of them held a secret, replace that secret now.")
+    Best effort, and only ever prints: callers run it once their own work is
+    done, and no failure here may reach them. The server keeps only a file's own
+    name, so one from a hidden folder (``.git/config``) is recognised through the
+    local ledger.
+    """
+    try:
+        uploaded = [Path(name) for name in read_state(project_dir).get("uploaded_sources") or {}]
+        found = []
+        for source in client.peek_sources(pid)["sources"]:
+            filename = source["filename"]
+            names = [str(path) for path in uploaded if path.name == filename and _hidden(path)]
+            if not names and not filename.startswith("."):
+                continue
+            label = " or ".join(_printable_source(name) for name in names[:3] or [filename])
+            if any(path.name == filename and not _hidden(path) for path in uploaded):
+                label += " or a visible file of the same name"
+            read = source.get("included_in_generation", source.get("status") == "active")
+            secret = any(_LOOKS_SECRET.search(name) for name in [filename, *names])
+            line = (
+                f"{label} ({escape(safe_text(source['source_id']))}): {'' if read else 'not '}read by rule generation"
+            )
+            found.append((not secret, not read, line))
+        if not found:
+            return
+        found.sort()
+        warn(f"Project {escape(safe_text(pid))} still holds hidden files uploaded by an earlier run:")
+        for _secret, _read, line in found[:_HIDDEN_SHOWN]:
+            console.print(f"    {line}", highlight=False)
+        if len(found) > _HIDDEN_SHOWN:
+            console.print(f"    and {len(found) - _HIDDEN_SHOWN} more", highlight=False)
+        warn(
+            "If any of them held a secret, replace that secret now. "
+            "An uploaded file cannot be deleted with the CLI or the API, and archiving the project keeps it. "
+            "'aethis fields discover' sends every file in the project to the model, including these. "
+            "To stop rule generation reading them, see "
+            "https://github.com/Aethis-ai/aethis-cli#hidden-files-uploaded-by-an-earlier-version"
+        )
+    except Exception as exc:  # noqa: BLE001 — a courtesy check must never fail the command
+        with contextlib.suppress(Exception):
+            warn(f"Could not check for hidden files uploaded by an earlier run ({type(exc).__name__}).")
 
 
 def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[str] = None) -> str:
@@ -726,20 +699,10 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     """
     files, skipped = _scan_source_files(project_dir)
     _warn_skipped_sources(skipped)
-    root = (project_dir / "sources").resolve()
-    ledger = dict(read_state(project_dir).get("uploaded_sources") or {})
-    # Releases before 0.57.0 uploaded hidden files too. Said on every run until
-    # the server no longer lists them. This check never stops a run by itself.
-    sources: list[dict] = []
-    listing_error: Optional[Exception] = None
-    try:
-        sources = _parse_sources(client.list_sources(pid))
-    except (AethisAPIError, AuthRequired, httpx.HTTPError) as exc:
-        listing_error = exc
-        _warn_hidden_check_failed(ledger, exc)
-    _warn_hidden_on_server(pid, _hidden_on_server(ledger, sources, files))
     if not files:
         return UploadSummary(new=0, reused=0)
+    root = (project_dir / "sources").resolve()
+    ledger = dict(read_state(project_dir).get("uploaded_sources") or {})
     to_upload = []
     for f in files:
         rel = str(f.resolve().relative_to(root))
@@ -749,19 +712,17 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
         ledger[rel] = mtime
     if not to_upload:
         return UploadSummary(new=0, reused=0)
-    # An upload does need the list: it decides which files replace an older copy.
-    if listing_error is not None:
-        raise listing_error
 
     # Named before anything is sent, so an unexpected file is visible.
     info(f"Uploading {len(to_upload)} source file(s):")
     for f in to_upload:
         console.print(f"    {_printable_source(str(f.relative_to(project_dir / 'sources')))}", highlight=False)
 
+    listed = client.list_sources(pid) or {}
     active_by_filename = {
         source.get("filename"): source
-        for source in sources
-        if source.get("filename") and source.get("status", "active") == "active"
+        for source in (listed.get("sources") or [])
+        if isinstance(source, dict) and source.get("filename") and source.get("status", "active") == "active"
     }
     replacements: list[tuple[Path, dict]] = []
     ordinary: list[Path] = []
@@ -1853,6 +1814,9 @@ def _run_generate(
             _noun = "generation" if _rem == 1 else "generations"
             _style = "yellow" if _rem <= 5 else "dim"
             console.print(f"[{_style}]{_rem} {_noun} left in the current 24h window.[/{_style}]")
+
+        # After the job is queued, and before any wait so it is seen in time.
+        _report_hidden_on_server(client, pid, project_dir)
 
         if not poll:
             if bundle_digest:

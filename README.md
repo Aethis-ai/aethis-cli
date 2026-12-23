@@ -427,7 +427,8 @@ inspect file contents, so keep secrets out of `sources/`.
 #### Hidden files uploaded by an earlier version
 
 Versions before 0.57.0 uploaded hidden files too. If your project still holds one,
-the CLI says so on every run. If the file held a secret, replace that secret: an
+`aethis generate`, `aethis refine` and `aethis fields discover` say so each time,
+once their own work is done. If the file held a secret, replace that secret: an
 uploaded file cannot be deleted with the CLI or the API, and archiving the project
 keeps it.
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 from unittest.mock import MagicMock
 
@@ -10,10 +9,12 @@ import httpx
 import pytest
 import typer
 import yaml
+from typer.testing import CliRunner
 
 from aethis_cli.client import AethisClient
-from aethis_cli.commands import generate_cmd, init_cmd
+from aethis_cli.commands import fields_cmd, generate_cmd, init_cmd
 from aethis_cli.config import write_state
+from aethis_cli.main import app
 from tests.test_generate_no_publish import SUCCESS, _engine, _wire
 
 
@@ -89,90 +90,117 @@ def test_a_skipped_link_is_named_with_its_reason(project, tmp_path, capsys):
     assert "Not uploading sources/gone.md: the link is broken" in out
 
 
-def _listed(source_id, filename, read=True, digest=None):
-    status = "active" if read else "reference_only"
-    return {
-        "source_id": source_id,
-        "filename": filename,
-        "status": status,
-        "included_in_generation": read,
-        "raw_sha256": digest,
+def _listed(source_id, filename, read=True):
+    return {"source_id": source_id, "filename": filename, "included_in_generation": read}
+
+
+def _report(client, project, capsys) -> str:
+    generate_cmd._report_hidden_on_server(client, "proj_1", project)
+    return _flat(capsys)
+
+
+def test_hidden_files_on_the_server_are_named_with_their_ids(project, capsys):
+    write_state(project, {"uploaded_sources": {".env": 1, ".aws/credentials": 1, ".git/config": 1, "config": 1}})
+    client = MagicMock()
+    client.peek_sources.return_value = {
+        "sources": [
+            _listed("src_policy", "policy.md"),
+            _listed("src_env", ".env", read=False),
+            _listed("src_aws", "credentials"),
+            _listed("src_git", "config"),
+        ]
     }
-
-
-def test_a_hidden_file_on_the_server_is_reported_on_every_run_until_it_is_gone(project, capsys):
-    write_state(project, {"uploaded_sources": {".env": 1, ".aws/credentials": 1}})
-    client = _engine(SUCCESS)
-    client.list_sources.return_value = {"sources": [_listed("src_env", ".env"), _listed("src_aws", "credentials")]}
-    for _run in range(2):  # the second run has nothing new to upload
-        generate_cmd._upload_sources(client, "proj_1", project)
-        out = _flat(capsys)
-        assert "Project proj_1 still holds hidden files" in out
-        assert "sources/.env (src_env): read by rule generation" in out
-        assert "sources/.aws/credentials (src_aws): read by rule generation" in out
-        assert "replace that secret now" in out
-        assert "cannot be deleted with the CLI or the API" in out
-
-    # Out of rule generation, but still stored and still sent by discovery.
-    client.list_sources.return_value = {"sources": [_listed("src_env", ".env", read=False)]}
-    generate_cmd._upload_sources(client, "proj_1", project)
-    out = _flat(capsys)
+    out = _report(client, project, capsys)
+    assert "src_policy" not in out
     assert "sources/.env (src_env): not read by rule generation" in out
+    assert "sources/.aws/credentials (src_aws): read by rule generation" in out
+    assert "sources/.git/config or a visible file of the same name (src_git)" in out
+    assert "replace that secret now" in out
+    assert "cannot be deleted with the CLI or the API" in out
     assert "'aethis fields discover' sends every file in the project to the model" in out
 
-    client.list_sources.return_value = {"sources": []}
-    generate_cmd._upload_sources(client, "proj_1", project)
-    assert "still holds" not in _flat(capsys)
+    client.peek_sources.return_value = {"sources": [_listed("src_policy", "policy.md")]}
+    assert _report(client, project, capsys) == ""
 
 
-def test_a_visible_file_with_the_same_name_is_not_called_hidden(project, capsys):
-    (project / "sources" / "config").write_text("visible")
-    write_state(project, {"uploaded_sources": {".git/config": 1}})
-    client = _engine(SUCCESS)
-    digest = hashlib.sha256(b"visible").hexdigest()
-    client.list_sources.return_value = {
-        "sources": [_listed("src_visible", "config", digest=digest), _listed("src_old", "config", read=False)]
+def test_names_that_look_secret_are_listed_first(project, capsys):
+    secret = [".env", ".env.local", "credentials", "server.key"]
+    write_state(project, {"uploaded_sources": {f".x/{name}": 1 for name in secret}})
+    client = MagicMock()
+    client.peek_sources.return_value = {
+        "sources": [_listed(f"src_{i}", f".cache{i}") for i in range(30)]
+        + [_listed(f"id_{name}", name, read=False) for name in secret]
     }
-    generate_cmd._upload_sources(client, "proj_1", project)
-    out = _flat(capsys)
-    assert "src_visible" not in out
-    assert "sources/.git/config or a visible file of the same name (src_old)" in out
+    out = _report(client, project, capsys)
+    for name in secret:
+        assert 0 <= out.index(f"id_{name}") < out.index("src_")
+    assert "and 14 more" in out
 
 
-def _timeout(request):
-    raise httpx.ReadTimeout("timed out", request=request)
+def _raising(error):
+    def answer(_request):
+        raise error
+
+    return answer
 
 
 @pytest.mark.parametrize(
     "answer",
-    [
-        lambda _r: httpx.Response(403, json={"detail": "no"}),
-        lambda _r: httpx.Response(429, json={"detail": "slow down"}),
-        lambda _r: httpx.Response(500, text="oops"),
-        _timeout,
-        lambda _r: httpx.Response(200, text="<html>"),
-        lambda _r: httpx.Response(200, json={"sources": 5}),
-        lambda _r: httpx.Response(200, json=["x"]),
-        lambda _r: httpx.Response(200, json={"sources": [{"filename": ["x"]}]}),
-        lambda _r: httpx.Response(200, json=None),
+    [_raising(error) for error in (AttributeError(), PermissionError(), RecursionError(), httpx.ReadTimeout("slow"))]
+    + [
+        lambda _r, status=status, body=body: httpx.Response(status, text=body)
+        for status, body in [
+            (401, "{}"),
+            (403, '"no"'),
+            (429, "[]"),
+            (500, "null"),
+            (200, "<html>"),
+            (200, "null"),
+            (200, '{"sources": 5}'),
+            (200, '{"sources": [{"filename": ["x"]}]}'),
+            (200, "[" * 200_000),
+        ]
     ],
-    ids=["403", "429", "500", "timeout", "non-json", "sources-not-a-list", "a-list", "bad-entry", "null"],
 )
-def test_an_unchanged_project_is_generated_when_the_source_list_fails(project, monkeypatch, capsys, answer):
-    mtime = (project / "sources" / "policy.md").stat().st_mtime_ns
-    write_state(project, {"uploaded_sources": {"policy.md": mtime, ".env": 1}})
+@pytest.mark.parametrize("command", [["generate"], ["fields", "discover"]])
+def test_a_failed_check_never_fails_the_command(project, monkeypatch, command, answer):
+    write_state(project, {"uploaded_sources": {".env": 1}})
     client = _engine(SUCCESS)
-    real = AethisClient("ak", "http://engine.test")
-    real._client = httpx.Client(base_url="http://engine.test", transport=httpx.MockTransport(answer))
-    client.list_sources = real.list_sources
+    client.discover_fields.return_value = {"fields": []}
+    real = AethisClient("ak", "http://engine.test", on_auth_required=lambda **_k: pytest.fail("started a sign-in"))
+    seen = []
+
+    def respond(request):
+        seen.append(request.extensions["timeout"]["read"])
+        return answer(request)
+
+    real._client = httpx.Client(base_url="http://engine.test", transport=httpx.MockTransport(respond))
+    client.peek_sources = real.peek_sources
     _wire(monkeypatch, project, client)
+    for name in ("load_project_config", "resolve_api_key", "resolve_anthropic_key", "make_authed_client"):
+        monkeypatch.setattr(fields_cmd, name, getattr(generate_cmd, name))
 
-    generate_cmd._run_generate(project_id="proj_1", poll=False, timeout=30)
+    result = CliRunner().invoke(app, command)
 
-    client.generate.assert_called_once()
-    out = _flat(capsys)
-    assert "Could not check whether the project still holds hidden files" in out
-    assert "An earlier run uploaded sources/.env. If any of them held a secret, replace that secret now." in out
+    assert result.exit_code == 0, result.output
+    assert seen == [5.0]
+    assert (client.generate if command == ["generate"] else client.discover_fields).call_count == 1
+    assert "Could not check for hidden files" in re.sub(r"\s+", " ", result.output)
+
+
+def test_the_check_runs_after_the_job_is_queued_and_before_the_wait(project, monkeypatch):
+    client = _engine(SUCCESS)
+    _wire(monkeypatch, project, client)
+    generate_cmd._run_generate(project_id="proj_1", poll=True, timeout=30)
+    calls = [call[0] for call in client.mock_calls]
+    assert calls.index("generate") < calls.index("peek_sources") < calls.index("get_status")
+
+
+def test_an_interrupt_during_the_check_is_not_swallowed(project):
+    client = MagicMock()
+    client.peek_sources.side_effect = KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        generate_cmd._report_hidden_on_server(client, "proj_1", project)
 
 
 def test_a_very_long_name_is_shortened_when_printed():

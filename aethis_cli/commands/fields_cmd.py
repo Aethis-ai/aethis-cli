@@ -18,6 +18,7 @@ from rich.table import Table
 from aethis_cli.commands.generate_cmd import (
     _load_yaml_file,
     _parse_fields_yaml,
+    _report_hidden_on_server,
     _resolve_or_create_project,
     _safe_field_type,
     _upload_sources,
@@ -193,6 +194,7 @@ def discover() -> None:
     if recommendation:
         console.print(f"[dim]{recommendation}[/dim]")
     console.print(f"[dim]Wrote {fields_path}[/dim]")
+    _report_hidden_on_server(client, pid, cfg.config_path)
 
 
 @fields_app.command("pull")

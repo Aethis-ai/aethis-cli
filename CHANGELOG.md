@@ -4,7 +4,7 @@
 
 Security:
 
-- `aethis generate`, `aethis refine` and `aethis fields discover` no longer upload hidden files or folders from `sources/` (names starting with a dot, such as `.env` or `.git`). Before this release every file under `sources/` was sent, and the output gave only a count. If an earlier run uploaded a hidden file and the project still holds it, the CLI now says so on every run. An uploaded file cannot be deleted with the CLI or the API, so if that file held a secret, replace the secret. The README shows how to stop rule generation reading it; `aethis fields discover` still sends it to the model. If the check cannot run, the CLI says so and carries on.
+- `aethis generate`, `aethis refine` and `aethis fields discover` no longer upload hidden files or folders from `sources/` (names starting with a dot, such as `.env` or `.git`). Before this release every file under `sources/` was sent, and the output gave only a count. If an earlier run uploaded a hidden file and the project still holds it, each of these commands now says so once its own work is done. An uploaded file cannot be deleted with the CLI or the API, so if that file held a secret, replace the secret. The README shows how to stop rule generation reading it; `aethis fields discover` still sends it to the model. If that check cannot run, the CLI says so; the command's result does not change.
 - The name of each source file is printed before it is uploaded.
 - A link in `sources/` that is broken, or leads outside `sources/`, to a hidden file or to a folder, is named with the reason it was skipped. It used to be left out silently. If `sources/` is itself a link, nothing is uploaded and the CLI says why; use a real folder.
 
