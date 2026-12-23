@@ -4,13 +4,13 @@
 
 Security:
 
-- `aethis generate`, `aethis refine` and `aethis fields discover` no longer upload hidden files or folders from `sources/` (names starting with a dot, such as `.env` or `.git`). Before this release every file under `sources/` was sent, and the output gave only a count. If an earlier run uploaded a hidden file, the CLI now says so once. It does not remove the copy already in the project, so if that file held a secret, replace the secret.
+- `aethis generate`, `aethis refine` and `aethis fields discover` no longer upload hidden files or folders from `sources/` (names starting with a dot, such as `.env` or `.git`). Before this release every file under `sources/` was sent, and the output gave only a count. If an earlier run uploaded a hidden file and the project still holds it, the CLI now says so on every run. An uploaded file cannot be deleted with the CLI or the API, so if that file held a secret, replace the secret. The README shows how to stop rule generation reading it.
 - The name of each source file is printed before it is uploaded.
-- A link in `sources/` that is broken, or leads outside `sources/`, to a hidden file or to a folder, is named with the reason it was skipped. It used to be left out silently.
+- A link in `sources/` that is broken, or leads outside `sources/`, to a hidden file or to a folder, is named with the reason it was skipped. It used to be left out silently. If `sources/` is itself a link, nothing is uploaded and the CLI says why; use a real folder.
 
 Fixed:
 
-- Tables never shorten a slug or id. On a narrow terminal, `aethis rulesets list` used to show names such as `aethis/uk-f…`, which no command accepts. The descriptive columns now wrap or are hidden instead, and the table names any it hid. The same applies to `projects list`, `rulebooks list`, `rulesets show` and `fields`. Columns can now differ with the width of the terminal; use `--output json` in scripts.
+- `rulesets list`, `rulesets show`, `projects list`, `rulebooks list` and `fields` never shorten a slug or id. On a narrow terminal, `aethis rulesets list` used to show names such as `aethis/uk-f…`, which no command accepts. The descriptive columns now wrap or are hidden instead, and the table names any it hid. Columns can now differ with the width of the terminal; use `--output json` in scripts.
 - A ruleset or rulebook with no slug now shows its id in the first column.
 - `aethis decide --input @inputs.json` works, as its help said. `@path` reads a JSON or YAML file on both `aethis decide` and `aethis rulebooks decide`, and a missing or malformed file is a clear error.
 - When the server refuses to create a key, `aethis login` prints the server's reason. The prompt that follows no longer links to a page that does not exist.

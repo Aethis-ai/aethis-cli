@@ -10,7 +10,7 @@ import typer
 import yaml
 
 from aethis_cli.commands import generate_cmd, init_cmd
-from aethis_cli.config import read_state, write_state
+from aethis_cli.config import write_state
 from tests.test_generate_no_publish import SUCCESS, _engine, _wire
 
 
@@ -86,13 +86,46 @@ def test_a_skipped_link_is_named_with_its_reason(project, tmp_path, capsys):
     assert "Not uploading sources/gone.md: the link is broken" in out
 
 
-def test_a_hidden_file_sent_by_an_earlier_release_is_reported_once(project, capsys):
-    write_state(project, {"uploaded_sources": {".env": 1}})
-    generate_cmd._upload_sources(_engine(SUCCESS), "proj_1", project)
-    assert "sources/.env was uploaded to this project by an earlier run" in _flat(capsys)
-    assert ".env" not in read_state(project)["uploaded_sources"]
-    generate_cmd._upload_sources(_engine(SUCCESS), "proj_1", project)
-    assert "earlier run" not in _flat(capsys)
+def test_a_hidden_file_on_the_server_is_reported_on_every_run_until_it_is_gone(project, capsys):
+    write_state(project, {"uploaded_sources": {".env": 1, ".git/config": 1}})
+    client = _engine(SUCCESS)
+    client.list_sources.return_value = {
+        "sources": [
+            {"source_id": "src_env", "filename": ".env", "status": "active", "included_in_generation": True},
+            {"source_id": "src_git", "filename": "config", "status": "active", "included_in_generation": True},
+        ]
+    }
+    for _run in range(2):  # the second run has nothing new to upload
+        generate_cmd._upload_sources(client, "proj_1", project)
+        out = _flat(capsys)
+        assert "to project proj_1, and they are still there: sources/.env, sources/.git/config." in out
+        assert "replace that secret now" in out
+        assert "cannot be deleted with the CLI or the API" in out
+        assert "still reads src_env." in out
+
+    # Kept out of generation, but still stored: the first warning stays.
+    client.list_sources.return_value = {
+        "sources": [{"source_id": "src_env", "filename": ".env", "status": "reference_only"}]
+    }
+    generate_cmd._upload_sources(client, "proj_1", project)
+    out = _flat(capsys)
+    assert "still there: sources/.env." in out
+    assert "still reads" not in out
+
+    client.list_sources.return_value = {"sources": []}
+    generate_cmd._upload_sources(client, "proj_1", project)
+    assert "still there" not in _flat(capsys)
+
+
+def test_a_sources_folder_that_is_itself_a_link_is_not_followed(project, tmp_path, monkeypatch, capsys):
+    (project / "sources").rename(tmp_path / "elsewhere")
+    (project / "sources").symlink_to(tmp_path / "elsewhere")
+    client = _engine(SUCCESS)
+    _wire(monkeypatch, project, client)
+    with pytest.raises(typer.Exit):
+        generate_cmd._run_generate(project_id="proj_1", poll=False, timeout=30)
+    client.upload_sources.assert_not_called()
+    assert "Not uploading sources/: the folder is itself a link" in _flat(capsys)
 
 
 def test_generate_stops_when_only_hidden_files_are_present(project, monkeypatch, capsys):

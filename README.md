@@ -420,8 +420,25 @@ my-rules/
 `sources/`, including those in subfolders, that are new or changed since the last
 upload. They print each file name before sending anything. Hidden files and folders
 (names starting with a dot, such as `.env`) are never uploaded. A link is followed
-only if it leads to a file inside `sources/`. Anything skipped is named with the
-reason. The CLI does not inspect file contents, so keep secrets out of `sources/`.
+only if it leads to a file inside `sources/`, and `sources/` itself must be a real
+folder, not a link. Anything skipped is named with the reason. The CLI does not
+inspect file contents, so keep secrets out of `sources/`.
+
+#### Hidden files uploaded by an earlier version
+
+Versions before 0.57.0 uploaded hidden files too. If your project still holds one,
+the CLI says so on every run. If the file held a secret, replace that secret: an
+uploaded file cannot be deleted with the CLI or the API, and archiving the project
+keeps it.
+
+You can stop rule generation reading the file. Use the project id and source id
+from the warning:
+
+```bash
+curl -X PATCH "https://api.aethis.ai/api/v1/public/projects/<project_id>/sources/<source_id>" \
+  -H "X-API-Key: $AETHIS_API_KEY" -H "Content-Type: application/json" \
+  -d '{"status": "reference_only"}'
+```
 
 ### aethis.yaml
 

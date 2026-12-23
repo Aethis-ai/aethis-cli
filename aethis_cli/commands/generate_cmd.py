@@ -566,9 +566,12 @@ def _scan_source_files(project_dir: Path) -> SourceScan:
     Hidden files and folders (any name starting with a dot) are never uploaded,
     including through a link: ``.env`` and editor or version-control files are
     not source documents. A link is followed only to a file inside ``sources/``.
-    Everything left out is returned with a reason so the caller can say so.
+    ``sources/`` itself must be a real folder for the same reason. Everything left
+    out is returned with a reason so the caller can say so.
     """
     sources_dir = project_dir / "sources"
+    if sources_dir.is_symlink():
+        return SourceScan([], [("", "the folder is itself a link; use a real folder")])
     if not sources_dir.is_dir():
         return SourceScan([], [])
     root = sources_dir.resolve()
@@ -606,6 +609,48 @@ def _warn_skipped_sources(skipped: list[tuple[str, str]]) -> None:
         warn(f"Not uploading {_printable_source(name)}: {reason}")
 
 
+def _hidden_on_server(ledger: Mapping, sources: list) -> tuple[list[str], list[str]]:
+    """Names of hidden files the server still holds, and the ids generation reads.
+
+    The server keeps only a file's own name, so a file from a hidden folder
+    (``.git/config``) is recognised through the local ledger.
+    """
+    in_ledger: dict[str, list[str]] = {}
+    for name in ledger:
+        if _hidden(Path(name)):
+            in_ledger.setdefault(Path(name).name, []).append(name)
+    names: dict[str, None] = {}
+    still_read: list[str] = []
+    for source in sources:
+        filename = source.get("filename") if isinstance(source, dict) else None
+        if not isinstance(filename, str) or not (filename.startswith(".") or filename in in_ledger):
+            continue
+        names.update(dict.fromkeys(in_ledger.get(filename, [filename])))
+        # A visible file may share its name with one from a hidden folder, so
+        # only an unmistakably hidden name is reported as still read.
+        if filename.startswith(".") and source.get("included_in_generation", source.get("status") == "active"):
+            still_read.append(str(source.get("source_id")))
+    return list(names), still_read
+
+
+def _warn_hidden_on_server(pid: str, names: list[str], still_read: list[str]) -> None:
+    if not names:
+        return
+    shown = ", ".join(_printable_source(name) for name in names[:5])
+    if len(names) > 5:
+        shown += f" and {len(names) - 5} more"
+    warn(
+        f"An earlier run uploaded hidden files to project {escape(safe_text(pid))}, and they are still there: {shown}. "
+        "If any of them held a secret, replace that secret now. "
+        "An uploaded file cannot be deleted with the CLI or the API, and archiving the project keeps it."
+    )
+    if still_read:
+        warn(
+            f"Rule generation still reads {escape(safe_text(', '.join(still_read)))}. To stop that, see "
+            "https://github.com/Aethis-ai/aethis-cli#hidden-files-uploaded-by-an-earlier-version"
+        )
+
+
 def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[str] = None) -> str:
     """Return the project id, creating (and persisting) a new project when there
     is none or the recorded one is gone from the server."""
@@ -641,16 +686,10 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     _warn_skipped_sources(skipped)
     root = (project_dir / "sources").resolve()
     ledger = dict(read_state(project_dir).get("uploaded_sources") or {})
-    # Releases before 0.57.0 uploaded hidden files too. Say so once.
-    sent_hidden = [name for name in ledger if _hidden(Path(name))]
-    if sent_hidden:
-        for name in sent_hidden:
-            del ledger[name]
-            warn(
-                f"{_printable_source(name)} was uploaded to this project by an earlier run. "
-                "If it held a secret, replace that secret."
-            )
-        write_state(project_dir, {"uploaded_sources": ledger})
+    # Releases before 0.57.0 uploaded hidden files too. Said on every run until
+    # the server no longer lists them.
+    listed = client.list_sources(pid) or {}
+    _warn_hidden_on_server(pid, *_hidden_on_server(ledger, listed.get("sources") or []))
     if not files:
         return UploadSummary(new=0, reused=0)
     to_upload = []
@@ -668,7 +707,6 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     for f in to_upload:
         console.print(f"    {_printable_source(str(f.relative_to(project_dir / 'sources')))}", highlight=False)
 
-    listed = client.list_sources(pid) or {}
     active_by_filename = {
         source.get("filename"): source
         for source in (listed.get("sources") or [])
