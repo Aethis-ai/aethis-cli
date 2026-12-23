@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 import typer
 import yaml
 
+from aethis_cli.client import AethisClient
 from aethis_cli.commands import generate_cmd, init_cmd
 from aethis_cli.config import write_state
 from tests.test_generate_no_publish import SUCCESS, _engine, _wire
@@ -86,35 +89,96 @@ def test_a_skipped_link_is_named_with_its_reason(project, tmp_path, capsys):
     assert "Not uploading sources/gone.md: the link is broken" in out
 
 
-def test_a_hidden_file_on_the_server_is_reported_on_every_run_until_it_is_gone(project, capsys):
-    write_state(project, {"uploaded_sources": {".env": 1, ".git/config": 1}})
-    client = _engine(SUCCESS)
-    client.list_sources.return_value = {
-        "sources": [
-            {"source_id": "src_env", "filename": ".env", "status": "active", "included_in_generation": True},
-            {"source_id": "src_git", "filename": "config", "status": "active", "included_in_generation": True},
-        ]
+def _listed(source_id, filename, read=True, digest=None):
+    status = "active" if read else "reference_only"
+    return {
+        "source_id": source_id,
+        "filename": filename,
+        "status": status,
+        "included_in_generation": read,
+        "raw_sha256": digest,
     }
+
+
+def test_a_hidden_file_on_the_server_is_reported_on_every_run_until_it_is_gone(project, capsys):
+    write_state(project, {"uploaded_sources": {".env": 1, ".aws/credentials": 1}})
+    client = _engine(SUCCESS)
+    client.list_sources.return_value = {"sources": [_listed("src_env", ".env"), _listed("src_aws", "credentials")]}
     for _run in range(2):  # the second run has nothing new to upload
         generate_cmd._upload_sources(client, "proj_1", project)
         out = _flat(capsys)
-        assert "to project proj_1, and they are still there: sources/.env, sources/.git/config." in out
+        assert "Project proj_1 still holds hidden files" in out
+        assert "sources/.env (src_env): read by rule generation" in out
+        assert "sources/.aws/credentials (src_aws): read by rule generation" in out
         assert "replace that secret now" in out
         assert "cannot be deleted with the CLI or the API" in out
-        assert "still reads src_env." in out
 
-    # Kept out of generation, but still stored: the first warning stays.
-    client.list_sources.return_value = {
-        "sources": [{"source_id": "src_env", "filename": ".env", "status": "reference_only"}]
-    }
+    # Out of rule generation, but still stored and still sent by discovery.
+    client.list_sources.return_value = {"sources": [_listed("src_env", ".env", read=False)]}
     generate_cmd._upload_sources(client, "proj_1", project)
     out = _flat(capsys)
-    assert "still there: sources/.env." in out
-    assert "still reads" not in out
+    assert "sources/.env (src_env): not read by rule generation" in out
+    assert "'aethis fields discover' sends every file in the project to the model" in out
 
     client.list_sources.return_value = {"sources": []}
     generate_cmd._upload_sources(client, "proj_1", project)
-    assert "still there" not in _flat(capsys)
+    assert "still holds" not in _flat(capsys)
+
+
+def test_a_visible_file_with_the_same_name_is_not_called_hidden(project, capsys):
+    (project / "sources" / "config").write_text("visible")
+    write_state(project, {"uploaded_sources": {".git/config": 1}})
+    client = _engine(SUCCESS)
+    digest = hashlib.sha256(b"visible").hexdigest()
+    client.list_sources.return_value = {
+        "sources": [_listed("src_visible", "config", digest=digest), _listed("src_old", "config", read=False)]
+    }
+    generate_cmd._upload_sources(client, "proj_1", project)
+    out = _flat(capsys)
+    assert "src_visible" not in out
+    assert "sources/.git/config or a visible file of the same name (src_old)" in out
+
+
+def _timeout(request):
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda _r: httpx.Response(403, json={"detail": "no"}),
+        lambda _r: httpx.Response(429, json={"detail": "slow down"}),
+        lambda _r: httpx.Response(500, text="oops"),
+        _timeout,
+        lambda _r: httpx.Response(200, text="<html>"),
+        lambda _r: httpx.Response(200, json={"sources": 5}),
+        lambda _r: httpx.Response(200, json=["x"]),
+        lambda _r: httpx.Response(200, json={"sources": [{"filename": ["x"]}]}),
+        lambda _r: httpx.Response(200, json=None),
+    ],
+    ids=["403", "429", "500", "timeout", "non-json", "sources-not-a-list", "a-list", "bad-entry", "null"],
+)
+def test_an_unchanged_project_is_generated_when_the_source_list_fails(project, monkeypatch, capsys, answer):
+    mtime = (project / "sources" / "policy.md").stat().st_mtime_ns
+    write_state(project, {"uploaded_sources": {"policy.md": mtime, ".env": 1}})
+    client = _engine(SUCCESS)
+    real = AethisClient("ak", "http://engine.test")
+    real._client = httpx.Client(base_url="http://engine.test", transport=httpx.MockTransport(answer))
+    client.list_sources = real.list_sources
+    _wire(monkeypatch, project, client)
+
+    generate_cmd._run_generate(project_id="proj_1", poll=False, timeout=30)
+
+    client.generate.assert_called_once()
+    out = _flat(capsys)
+    assert "Could not check whether the project still holds hidden files" in out
+    assert "An earlier run uploaded sources/.env. If any of them held a secret, replace that secret now." in out
+
+
+def test_a_very_long_name_is_shortened_when_printed():
+    printed = generate_cmd._printable_source("a" * 5000 + ".env")
+    assert len(printed) < 140
+    assert printed.endswith(".env")
 
 
 def test_a_sources_folder_that_is_itself_a_link_is_not_followed(project, tmp_path, monkeypatch, capsys):

@@ -431,10 +431,16 @@ the CLI says so on every run. If the file held a secret, replace that secret: an
 uploaded file cannot be deleted with the CLI or the API, and archiving the project
 keeps it.
 
-You can stop rule generation reading the file. Use the project id and source id
-from the warning:
+You can stop rule generation reading the file. `aethis fields discover` is not
+affected: it still sends every file in the project to the model. Use the project id
+and source id from the warning.
+
+The command needs an API key in `AETHIS_API_KEY`. `aethis login` does not set that
+variable. `aethis account generate --no-save` prints a new key once, which you can
+paste at the prompt and revoke afterwards with `aethis account revoke <key_id>`:
 
 ```bash
+printf 'API key: '; read -rs AETHIS_API_KEY
 curl -X PATCH "https://api.aethis.ai/api/v1/public/projects/<project_id>/sources/<source_id>" \
   -H "X-API-Key: $AETHIS_API_KEY" -H "Content-Type: application/json" \
   -d '{"status": "reference_only"}'
