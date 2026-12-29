@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -109,6 +110,34 @@ def _upgrade_argv(method: str, package: str) -> list[str]:
     return [sys.executable, "-m", "pip", "install", "--upgrade", package]
 
 
+def _installed_version(package: str) -> str | None:
+    """The version on disk now, or None if it cannot be read.
+
+    Not `__version__`: that is what this process loaded before the upgrade ran.
+    """
+    try:
+        from importlib.metadata import version
+
+        importlib.invalidate_caches()
+        return version(package)
+    except Exception:
+        return None
+
+
+def _print_not_updated_hint(method: str, package: str) -> None:
+    if method == "uv":
+        console.print(
+            "If it was installed with an exact version pin, reinstall with the command below "
+            "(add any `--with` extras again):"
+        )
+        console.print(f"uv tool install {package}@latest", markup=False, highlight=False, soft_wrap=True)
+    elif method == "pipx":
+        console.print("If it was installed with an exact version pin, reinstall with:")
+        console.print(f"pipx install --force {package}", markup=False, highlight=False, soft_wrap=True)
+    else:
+        console.print("Upgrade it with the installer you used, and check for an exact version pin.")
+
+
 def update(
     check: bool = typer.Option(
         False,
@@ -167,4 +196,19 @@ def update(
         console.print(f"[red]Upgrade command failed[/red] (exit code {result.returncode}).")
         raise typer.Exit(code=result.returncode)
 
-    console.print(f"[green]✓ Updated[/green] aethis-cli {__version__} → {latest}.")
+    # Exit code 0 is not proof: `uv tool upgrade` exits 0 when a pin stops it.
+    installed = _installed_version(PACKAGE)
+    if installed is None:
+        console.print(
+            "[red]Error:[/red] the upgrade command finished, but the installed version could not be read. "
+            "Run `aethis --version` to check it."
+        )
+        raise typer.Exit(code=1)
+    if not _is_newer(installed, __version__):
+        console.print(f"[red]Error:[/red] the upgrade did not take effect: aethis-cli is still {installed}.")
+        _print_not_updated_hint(method, PACKAGE)
+        raise typer.Exit(code=1)
+
+    console.print(f"[green]✓ Updated[/green] aethis-cli {__version__} → {installed}.")
+    if _is_newer(latest, installed):
+        console.print(f"[yellow]The latest release is {latest}; this install stopped at {installed}.[/yellow]")
