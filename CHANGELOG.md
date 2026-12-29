@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- `aethis update` no longer prints `✓ Updated` when the upgrade command exits successfully but the installed version has not moved, for example when `uv tool` installed an exact version pin. It now reads the installed version afterwards. If that is unchanged or unreadable it exits with code 1, and for `uv` and `pipx` installs that did not move it shows how to reinstall. The success line names the version actually installed.
+
 ## 0.57.0 (2026-12-23)
 
 Security:

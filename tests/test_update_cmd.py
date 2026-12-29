@@ -21,6 +21,7 @@ def _run(args, **patches_kw):
         "_detect_install_method": "uv",
         "_fetch_github_releases": [],
         "subprocess_returncode": 0,
+        "_installed_version": "9.9.9",
     }
     defaults.update(patches_kw)
 
@@ -32,6 +33,7 @@ def _run(args, **patches_kw):
         patch.object(update_cmd, "_detect_install_method", return_value=defaults["_detect_install_method"]),
         patch.object(update_cmd, "_fetch_github_releases", return_value=defaults["_fetch_github_releases"]),
         patch.object(update_cmd.subprocess, "run", return_value=run_result) as sub_run,
+        patch("importlib.metadata.version", return_value=defaults["_installed_version"]),
     ):
         result = runner.invoke(app, args)
     return result, sub_run, save_cache
@@ -202,3 +204,28 @@ def test_is_editable_install_reads_direct_url() -> None:
     dist.read_text.return_value = None  # regular wheel install: no direct_url.json
     with patch("importlib.metadata.distribution", return_value=dist):
         assert update_cmd._is_editable_install("aethis-cli") is False
+
+
+def test_update_unchanged_version_is_not_reported_as_updated() -> None:
+    """#121: the upgrade command exits 0 (e.g. a pinned uv tool) but nothing moves."""
+    from aethis_cli._version import __version__
+
+    result, sub_run, _ = _run(["update"], _installed_version=__version__)
+    sub_run.assert_called_once()
+    assert "Updated" not in result.output
+    assert result.exit_code == 1
+    assert "uv tool install aethis-cli@latest" in result.output
+
+
+def test_update_unreadable_installed_version_is_not_reported_as_updated() -> None:
+    result, _, _ = _run(["update"], _installed_version=None)
+    assert "Updated" not in result.output
+    assert "could not be read" in " ".join(result.output.split())
+    assert result.exit_code == 1
+
+
+def test_update_reports_the_version_actually_installed() -> None:
+    result, _, _ = _run(["update"], _installed_version="9.9.8")
+    assert result.exit_code == 0
+    assert "→ 9.9.8." in result.output
+    assert "latest release is 9.9.9" in result.output
