@@ -9,7 +9,7 @@ import typer
 from rich.markup import escape
 
 from aethis_cli import contract
-from aethis_cli._terminal_safe import safe_text
+from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.commands._id_utils import require_ruleset_id
 from aethis_cli.commands._input_values import InputFileError, load_input_file
 from aethis_cli.config import load_client_or_anon, recorded_ruleset_id
@@ -186,14 +186,14 @@ def _print_trace(trace: dict, *, blocked: bool = False) -> None:
     console.print("\n[bold]Logic trace — engine path[/bold]")
 
     if trace.get("path") and not blocked:
-        console.print(f"  Satisfied by: [green]{trace['path']}[/green]")
+        console.print(f"  Satisfied by: [green]{markup_safe(trace['path'])}[/green]")
 
     groups = trace.get("group_statuses")
     if groups:
         for group, status in groups.items():
             mapped = _API_STATUS_MAP.get(status, status)
-            icon = _STATUS_ICONS.get(mapped, f"[yellow]{mapped}[/yellow]")
-            console.print(f"  {icon}  {group}")
+            icon = _STATUS_ICONS.get(mapped, f"[yellow]{markup_safe(mapped)}[/yellow]")
+            console.print(f"  {icon}  {markup_safe(group)}")
 
     reqs = trace.get("requirements")
     if isinstance(reqs, list):
@@ -203,9 +203,9 @@ def _print_trace(trace: dict, *, blocked: bool = False) -> None:
             icon = {"satisfied": "[green]\u2713[/green]", "not_satisfied": "[red]\u2717[/red]"}.get(
                 status, "[yellow]?[/yellow]"
             )
-            console.print(f"  {icon} {title}")
+            console.print(f"  {icon} {markup_safe(title)}")
             if req.get("reason"):
-                console.print(f"    {req['reason']}")
+                console.print(f"    {markup_safe(req['reason'])}")
     elif isinstance(reqs, dict):
         for req_id, info in reqs.items():
             if isinstance(info, dict):
@@ -213,22 +213,22 @@ def _print_trace(trace: dict, *, blocked: bool = False) -> None:
                 icon = {"satisfied": "[green]\u2713[/green]", "not_satisfied": "[red]\u2717[/red]"}.get(
                     status, "[yellow]?[/yellow]"
                 )
-                console.print(f"  {icon} {req_id}")
+                console.print(f"  {icon} {markup_safe(req_id)}")
                 if info.get("reason"):
-                    console.print(f"    {info['reason']}")
+                    console.print(f"    {markup_safe(info['reason'])}")
             else:
-                console.print(f"  {req_id}: {info}")
+                console.print(f"  {markup_safe(req_id)}: {markup_safe(info)}")
 
     if trace.get("satisfied_requirement") and not blocked:
-        console.print(f"\n  Satisfied by: [green]{trace['satisfied_requirement']}[/green]")
+        console.print(f"\n  Satisfied by: [green]{markup_safe(trace['satisfied_requirement'])}[/green]")
 
     if trace.get("failing_requirements"):
         console.print("\n  Failing:")
         for fr in trace["failing_requirements"]:
             if isinstance(fr, dict):
-                console.print(f"    [red]\u2717[/red] {fr.get('title', fr.get('id', ''))}")
+                console.print(f"    [red]\u2717[/red] {markup_safe(fr.get('title', fr.get('id', '')))}")
             else:
-                console.print(f"    [red]\u2717[/red] {fr}")
+                console.print(f"    [red]\u2717[/red] {markup_safe(fr)}")
 
 
 _CRITERION_ICONS = {
@@ -253,27 +253,29 @@ def _print_explanation(explanation: dict, *, blocked: bool = False) -> None:
 
     path = explanation.get("decision_path")
     if path and not blocked:
-        console.print(f"  Satisfied by: [green]{path}[/green]")
+        console.print(f"  Satisfied by: [green]{markup_safe(path)}[/green]")
 
     for group in explanation.get("groups", []) or []:
         name = group.get("group", "")
         status = group.get("status", "")
-        icon = _STATUS_ICONS.get(status, f"[yellow]{status}[/yellow]")
-        console.print(f"\n  [bold]{name}[/bold] {icon}")
+        icon = _STATUS_ICONS.get(status, f"[yellow]{markup_safe(status)}[/yellow]")
+        console.print(f"\n  [bold]{markup_safe(name)}[/bold] {icon}")
 
         for crit in group.get("criteria", []) or []:
             cstatus = crit.get("status", "")
             cicon = _CRITERION_ICONS.get(cstatus, "[yellow]?[/yellow]")
             title = crit.get("title") or crit.get("criterion_id", "")
             cid = crit.get("criterion_id", "")
-            suffix = f" [dim]({cid})[/dim]" if cid and cid != title else ""
-            console.print(f"    {cicon} {title}{suffix}")
+            suffix = f" [dim]({markup_safe(cid)})[/dim]" if cid and cid != title else ""
+            console.print(f"    {cicon} {markup_safe(title)}{suffix}")
             for fact in crit.get("supporting_facts", []) or []:
                 if isinstance(fact, dict):
-                    console.print(f"        [dim]{fact.get('field', '')} = {fact.get('value', '')}[/dim]")
+                    console.print(
+                        f"        [dim]{markup_safe(fact.get('field', ''))} = {markup_safe(fact.get('value', ''))}[/dim]"
+                    )
 
     unused = explanation.get("unused_facts") or []
     if unused:
         console.print("\n  [dim]Unused fields (provided but not referenced by any satisfied criterion):[/dim]")
         for field in unused:
-            console.print(f"    [dim]- {field}[/dim]")
+            console.print(f"    [dim]- {markup_safe(field)}[/dim]")

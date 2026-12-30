@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Security:
+
+- Text returned by the server (error messages and hints, decision and explanation output, source citations, review and discovery results, names and test results) is now printed with terminal control characters and bidirectional overrides shown as visible escapes such as `\x1b`, and square brackets in it are no longer read as styling or links. A newline inside such a value becomes a space, except in `aethis review --coach` prose, where each line now starts with `│`. `--json` output is not changed.
+
 Changed:
 
 - `aethis generate` and `aethis refine` now watch a job for 1800 seconds by default, up from 600, which ordinary runs could exceed.

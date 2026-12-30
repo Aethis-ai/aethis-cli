@@ -7,6 +7,7 @@ from typing import Optional
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.config import load_project_config, make_authed_client, resolve_api_key, write_state
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel
@@ -59,9 +60,9 @@ def test(
         if r.get("error"):
             status_str = "[yellow]ERROR[/yellow]"
         table.add_row(
-            r["name"],
-            r.get("expected", ""),
-            r.get("actual", ""),
+            markup_safe(r["name"]),
+            markup_safe(r.get("expected", "")),
+            markup_safe(r.get("actual", "")),
             status_str,
         )
 

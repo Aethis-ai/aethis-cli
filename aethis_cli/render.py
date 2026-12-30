@@ -52,6 +52,7 @@ import typer
 from rich.table import Table
 from rich.text import Text
 
+from aethis_cli._terminal_safe import safe_text
 from aethis_cli.output import console
 
 
@@ -258,6 +259,8 @@ def identifier_table(
     caption names them), so identifiers stay whole on one line. If the terminal
     is narrower than the identifiers alone, they continue on the next line.
     """
+    # Cells may carry our own markup, so only control characters are escaped here.
+    rows = [[safe_text(cell) for cell in row] for row in rows]
     widths = [
         max(Text.from_markup(text or "").cell_len for text in [col.header, *(row[i] for row in rows)])
         for i, col in enumerate(columns)

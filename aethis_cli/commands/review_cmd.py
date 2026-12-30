@@ -14,6 +14,7 @@ from typing import Optional
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.config import (
     ProjectConfig,
     load_project_config,
@@ -136,34 +137,36 @@ def _render_report(report: dict, *, verbose: bool) -> None:
         console.print("[dim]Not enough in this project to score yet.[/dim]")
     else:
         colour = _score_colour(score)
-        score_txt = f"{score}/100" if score is not None else "n/a"
+        score_txt = f"{markup_safe(score)}/100" if score is not None else "n/a"
         console.print(f"\n[bold]Authoring review[/bold] — score [bold {colour}]{score_txt}[/bold {colour}]")
 
     # Strengths (evidence-cited; the server sends the phrasing).
     if strengths:
         console.print("\n[bold]Strengths[/bold]")
         for s in strengths[:3]:
-            console.print(f"  [green]✓[/green] {s}")
+            console.print(f"  [green]✓[/green] {markup_safe(s)}")
 
     # The single highest-leverage, author-actionable next step.
     if next_skill:
         console.print("\n[bold]Do this next[/bold]")
         message = next_skill.get("message", "")
         if message:
-            console.print(f"  {message}")
+            console.print(f"  {markup_safe(message)}")
         lever = next_skill.get("actionable_via")
         if lever:
-            console.print(f"  [dim]via {lever}[/dim]")
+            console.print(f"  [dim]via {markup_safe(lever)}[/dim]")
         docs = next_skill.get("docs_url")
         if docs:
-            console.print(f"  [dim]{docs}[/dim]")
+            console.print(f"  [dim]{markup_safe(docs)}[/dim]")
     elif completeness != "thin":
         console.print("\n[green]No higher-leverage improvement to suggest — nice work.[/green]")
 
     # LLM coaching prose (only present with --coach).
     if coaching:
         console.print("\n[bold]Coaching[/bold]")
-        console.print(coaching, markup=False)
+        # Prose keeps its paragraphs; the gutter stops a line passing as CLI output.
+        for line in str(coaching).splitlines():
+            console.print(f"  │ {safe_text(line)}", markup=False)
 
     # Full per-check table on --verbose; otherwise a one-line pointer.
     if checks:
@@ -195,10 +198,10 @@ def _print_check_table(checks: list) -> None:
     for c in checks:
         status = c.get("status", "")
         table.add_row(
-            c.get("id", ""),
-            _CHECK_STATUS.get(status, status),
-            c.get("group", ""),
-            c.get("evidence", "") or c.get("why", ""),
+            markup_safe(c.get("id", "")),
+            _CHECK_STATUS.get(status) or markup_safe(status),
+            markup_safe(c.get("group", "")),
+            markup_safe(c.get("evidence", "") or c.get("why", "")),
         )
     console.print()
     console.print(table)

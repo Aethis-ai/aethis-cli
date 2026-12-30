@@ -5,6 +5,7 @@ from __future__ import annotations
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.config import load_client_or_fallback
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success
@@ -91,13 +92,13 @@ def show_project(
         emit(p)
         return
 
-    console.print(f"[bold]{p['name']}[/bold] ({p['project_id']})")
-    console.print(f"  Section:  {p.get('section_id', '')}")
-    console.print(f"  Status:   {p['status']}")
-    console.print(f"  Ruleset:   {p.get('latest_ruleset_id') or 'none'}")
-    console.print(f"  Tests:    {p.get('test_case_count', 0)}")
-    console.print(f"  Created:  {p.get('created_at', '')[:19]}")
-    console.print(f"  Updated:  {p.get('updated_at', '')[:19]}")
+    console.print(f"[bold]{markup_safe(p['name'])}[/bold] ({markup_safe(p['project_id'])})")
+    console.print(f"  Section:  {markup_safe(p.get('section_id', ''))}")
+    console.print(f"  Status:   {markup_safe(p['status'])}")
+    console.print(f"  Ruleset:   {markup_safe(p.get('latest_ruleset_id') or 'none')}")
+    console.print(f"  Tests:    {markup_safe(p.get('test_case_count', 0))}")
+    console.print(f"  Created:  {markup_safe(p.get('created_at', '')[:19])}")
+    console.print(f"  Updated:  {markup_safe(p.get('updated_at', '')[:19])}")
 
 
 @projects_app.command(name="archive")

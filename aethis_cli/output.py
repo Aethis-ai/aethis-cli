@@ -7,7 +7,7 @@ import os
 import httpx
 from rich.console import Console
 
-from aethis_cli._terminal_safe import safe_text
+from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.errors import AethisAPIError
 
 console = Console()
@@ -87,11 +87,11 @@ def render_failure_list(detail: object) -> None:
     console.print(f"\n[red]{len(failures)} citation(s) could not be resolved:[/red]", highlight=False)
     for failure in failures:
         if not isinstance(failure, dict):
-            console.print(f"  - {failure}", markup=False, highlight=False)
+            console.print(f"  - {safe_text(failure)}", markup=False, highlight=False)
             continue
-        key = failure.get("source_id") or "(unknown key)"
-        reason = failure.get("reason_code") or "unknown"
-        message = failure.get("message") or ""
+        key = safe_text(failure.get("source_id") or "(unknown key)")
+        reason = safe_text(failure.get("reason_code") or "unknown")
+        message = safe_text(failure.get("message"))
         # markup=False throughout: a server message may contain [brackets]
         # (a locator, a quote) that Rich would otherwise eat.
         console.print(f"  {key}  [{reason}]", markup=False, highlight=False)
@@ -104,7 +104,7 @@ def render_api_error(status_code: int, detail: object) -> None:
     ``failures`` the server itemised, plus a dim follow-up when the server
     supplied a ``hint`` so the caller sees what to do next."""
     console.print(
-        f"[red]Error: {format_error_detail(detail)} (HTTP {status_code})[/red]",
+        f"[red]Error: {markup_safe(format_error_detail(detail))} (HTTP {status_code})[/red]",
         highlight=False,
     )
     render_failure_list(detail)
@@ -112,7 +112,7 @@ def render_api_error(status_code: int, detail: object) -> None:
     if hint:
         # markup=False so server hint text containing [brackets] isn't parsed
         # as Rich markup and silently dropped.
-        console.print(hint, style="dim", markup=False)
+        console.print(safe_text(hint), style="dim", markup=False)
     if status_code == 401:
         console.print("[dim]Run 'aethis login' to re-authenticate.[/dim]")
 
@@ -150,7 +150,7 @@ def render_transport_error(e: httpx.HTTPError, *, base_url: str | None = None) -
         target = str(request.url)
     reason = str(e) or e.__class__.__name__
     console.print(
-        f"[red]Could not reach the Aethis API at {target}: {reason}.[/red]",
+        f"[red]Could not reach the Aethis API at {markup_safe(target)}: {markup_safe(reason)}.[/red]",
         highlight=False,
     )
     console.print("[dim]Check your connection or try again shortly.[/dim]")

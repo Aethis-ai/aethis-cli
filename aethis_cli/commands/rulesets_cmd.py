@@ -16,6 +16,7 @@ from typing import Optional
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.client import make_anonymous_client
 from aethis_cli.commands._id_utils import require_ruleset_id
 from aethis_cli.config import load_client_or_anon, load_client_or_fallback, resolve_base_url_with_source
@@ -366,11 +367,11 @@ def promote_ruleset(
         raise typer.Exit(code=1)
 
     success(f"Promoted ruleset {ruleset_name!r} version {ruleset_id} → live in rulebook {rulebook}")
-    console.print(f"  new rulebook version: [green]v{resp.get('new_rulebook_version')}[/green]")
+    console.print(f"  new rulebook version: [green]v{markup_safe(resp.get('new_rulebook_version'))}[/green]")
     prior = resp.get("prior_live_archived_id")
     if prior:
-        console.print(f"  prior live archived: [dim]{prior}[/dim]")
-    console.print(f"  cut reason: [dim]{resp.get('cut_reason')}[/dim]")
+        console.print(f"  prior live archived: [dim]{markup_safe(prior)}[/dim]")
+    console.print(f"  cut reason: [dim]{markup_safe(resp.get('cut_reason'))}[/dim]")
     render_source_safeguards(resp)
 
 
@@ -384,9 +385,9 @@ def _build_ruleset_graph_nodes_table(nodes: list[dict], title: str) -> Table:
         display = n.get("display") or {}
         text = display.get("sentence") or n.get("label") or n.get("title") or "[dim]—[/dim]"
         table.add_row(
-            n.get("id", ""),
-            n.get("type", ""),
-            text,
+            markup_safe(n.get("id", "")),
+            markup_safe(n.get("type", "")),
+            markup_safe(text) if text != "[dim]—[/dim]" else text,
             str(len(n.get("fields", []) or [])),
         )
     return table
@@ -433,9 +434,9 @@ def graph_ruleset(
         return
 
     nodes = (result.get("graph") or {}).get("nodes", []) or []
-    console.print(f"[bold]Graph[/bold] — {result.get('name') or ruleset_id}")
+    console.print(f"[bold]Graph[/bold] — {markup_safe(result.get('name') or ruleset_id)}")
     if result.get("slug"):
-        console.print(f"  slug: [cyan]{result['slug']}[/cyan]")
+        console.print(f"  slug: [cyan]{markup_safe(result['slug'])}[/cyan]")
 
     if not nodes:
         console.print("[dim]No graph nodes in this ruleset.[/dim]")

@@ -36,6 +36,7 @@ import typer
 from rich.table import Table
 
 from aethis_cli import contract
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.auth_helpers import resolve_cached_key
 from aethis_cli.client import make_anonymous_client
 from aethis_cli.commands._input_values import InputFileError, load_input_file
@@ -449,10 +450,10 @@ def get_fields(
         table.add_column("Description")
         for f in fields:
             table.add_row(
-                f.get("key", ""),
-                f.get("sort", ""),
-                ", ".join(f.get("enum_values") or []) or "[dim]—[/dim]",
-                f.get("description") or "[dim]—[/dim]",
+                markup_safe(f.get("key", "")),
+                markup_safe(f.get("sort", "")),
+                markup_safe(", ".join(f.get("enum_values") or [])) or "[dim]—[/dim]",
+                markup_safe(f.get("description")) or "[dim]—[/dim]",
             )
         return table
 
@@ -764,9 +765,9 @@ def _build_graph_nodes_table(nodes: list[dict], title: str) -> Table:
         display = n.get("display") or {}
         text = display.get("sentence") or n.get("label") or n.get("title") or "[dim]—[/dim]"
         table.add_row(
-            n.get("id", ""),
-            n.get("type", ""),
-            text,
+            markup_safe(n.get("id", "")),
+            markup_safe(n.get("type", "")),
+            markup_safe(text) if text != "[dim]—[/dim]" else text,
             str(len(n.get("fields", []) or [])),
         )
     return table
@@ -898,7 +899,9 @@ def tests_add(
 
     success(f"Added {len(added)} test case(s) to rulebook {rulebook}")
     for tc in added:
-        console.print(f"  {tc['tc_id']}  {tc['name']}  → {tc['expected_outcome']}")
+        console.print(
+            f"  {markup_safe(tc['tc_id'])}  {markup_safe(tc['name'])}  → {markup_safe(tc['expected_outcome'])}"
+        )
 
 
 @tests_app.command(name="list")
@@ -928,9 +931,9 @@ def tests_list(
         table.add_column("Fields", justify="right")
         for tc in cases:
             table.add_row(
-                tc.get("tc_id", ""),
-                tc.get("name", ""),
-                tc.get("expected_outcome", ""),
+                markup_safe(tc.get("tc_id", "")),
+                markup_safe(tc.get("name", "")),
+                markup_safe(tc.get("expected_outcome", "")),
                 str(len(tc.get("field_values", {}) or {})),
             )
         return table

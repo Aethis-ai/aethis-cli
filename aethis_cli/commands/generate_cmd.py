@@ -22,7 +22,7 @@ import yaml
 from rich.markup import escape
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 
-from aethis_cli._terminal_safe import safe_text
+from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.client import AethisClient, is_deepseek_model, normalize_thinking
 from aethis_cli.config import (
     load_project_config,
@@ -616,7 +616,7 @@ def _scan_source_files(project_dir: Path) -> SourceScan:
 def _printable_source(name: str) -> str:
     if len(name) > 120:  # keep both ends: the folder and the extension identify a file
         name = f"{name[:70]}…{name[-49:]}"
-    return escape(safe_text(f"sources/{name}"))
+    return markup_safe(f"sources/{name}")
 
 
 def _warn_skipped_sources(skipped: list[tuple[str, str]]) -> None:
@@ -653,9 +653,7 @@ def _report_hidden_on_server(client: AethisClient, pid: str, project_dir: Path) 
                 label += " or a visible file of the same name"
             read = source.get("included_in_generation", source.get("status") == "active")
             secret = any(_LOOKS_SECRET.search(name) for name in [filename, *names])
-            line = (
-                f"{label} ({escape(safe_text(source['source_id']))}): {'' if read else 'not '}read by rule generation"
-            )
+            line = f"{label} ({markup_safe(source['source_id'])}): {'' if read else 'not '}read by rule generation"
             found.append((not secret, not read, line))
         if not found:
             return
@@ -1385,7 +1383,8 @@ def _sync_value_spaces(client: AethisClient, project_dir: Path, referenced: set)
                     )
                 else:
                     console.print(
-                        f"[red]Could not verify value space '{name}' on the engine: {_api_error_message(e)}[/red]"
+                        f"[red]Could not verify value space '{name}' on the engine: "
+                        f"{markup_safe(_api_error_message(e))}[/red]"
                     )
                     console.print("[red]Stopping before the field spec push.[/red]")
                 raise typer.Exit(code=1)
@@ -1414,7 +1413,7 @@ def _sync_value_spaces(client: AethisClient, project_dir: Path, referenced: set)
                     "value_space reference from fields.yaml.[/red]"
                 )
             else:
-                console.print(f"[red]Could not sync value space '{name}': {_api_error_message(e)}[/red]")
+                console.print(f"[red]Could not sync value space '{name}': {markup_safe(_api_error_message(e))}[/red]")
                 console.print(
                     "[red]Stopping before the field spec push — a pin referencing an "
                     "unsynced space would fail, or bind to stale members.[/red]"
@@ -2347,8 +2346,8 @@ def _error_reason(e: Exception) -> str:
     both that and the status code.
     """
     if isinstance(e, AethisAPIError):
-        return f"HTTP {e.status_code}: {_api_error_message(e)}"
-    return str(e) or e.__class__.__name__
+        return markup_safe(f"HTTP {e.status_code}: {_api_error_message(e)}")
+    return markup_safe(str(e) or e.__class__.__name__)
 
 
 def _resolved_ruleset_id(status_payload: dict) -> Optional[str]:
@@ -2521,7 +2520,9 @@ def _poll_until_done(
                 pct = 0
             job_status = job.get("status", "unknown")
             last_status = job_status
-            progress.update(task, completed=pct, description=f"[cyan]{format_poll_description(job)}[/cyan]")
+            progress.update(
+                task, completed=pct, description=f"[cyan]{markup_safe(format_poll_description(job))}[/cyan]"
+            )
 
             if job_status == "success":
                 progress.update(task, completed=100)
@@ -2607,7 +2608,7 @@ def _poll_until_done(
                     # green tick is all the author gets for a ruleset that was
                     # never activated, and this ending becomes indistinguishable
                     # from the deliberate --no-publish one above.
-                    warn(f"Publish did not run: {e}")
+                    warn(f"Publish did not run: {markup_safe(e)}")
                     if ruleset_id:
                         success(f"Done! Ruleset: {ruleset_id} (run 'aethis publish' to activate)")
                     else:
@@ -2621,7 +2622,9 @@ def _poll_until_done(
 
             if job_status == "failed":
                 console.print()
-                console.print(f"[bold red]Generation failed:[/bold red] {job.get('error_message', 'unknown error')}")
+                console.print(
+                    f"[bold red]Generation failed:[/bold red] {markup_safe(job.get('error_message', 'unknown error'))}"
+                )
                 render_source_safeguards(result)
                 # Whatever draft the engine attached to the failed job — today
                 # usually nothing, since result_ruleset_id is written only on

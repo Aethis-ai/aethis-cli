@@ -16,12 +16,17 @@ What it does not do: judge whether the printable text itself is misleading.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # Bidirectional embeddings, overrides, isolates and marks (they reorder how the
 # surrounding text is displayed), plus the Unicode line and paragraph
 # separators U+2028/U+2029 (some terminals and viewers break the line on them).
 _BIDI = frozenset([0x061C, 0x200E, 0x200F, 0x2028, 0x2029, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
+
+
+# An opening bracket and the backslashes before it.
+_BRACKET = re.compile(r"(\\*)\[")
 
 
 def _escape(ch: str) -> str:
@@ -51,3 +56,17 @@ def safe_text(value: Any) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+def markup_safe(value: Any) -> str:
+    """``safe_text`` for a value going into a Rich markup string or table cell.
+
+    Every ``[`` is escaped, not only those that open a complete tag:
+    ``rich.markup.escape`` looks at one value at a time, so a ``[`` in one and
+    a ``]`` in the next would otherwise join into a tag.
+    """
+    text = _BRACKET.sub(r"\1\1\\[", safe_text(value))
+    # An odd trailing backslash would escape whatever markup follows the value.
+    if (len(text) - len(text.rstrip("\\"))) % 2:
+        text += "\\"
+    return text
