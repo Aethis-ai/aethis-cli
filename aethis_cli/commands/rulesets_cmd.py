@@ -23,7 +23,7 @@ from aethis_cli.config import load_client_or_anon, load_client_or_fallback, reso
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success, warn
 from aethis_cli.prompts import confirm_or_abort
-from aethis_cli.render import Col, emit, identifier_table, is_json_requested
+from aethis_cli.render import EMPTY_CELL, Col, emit, identifier_table, is_json_requested
 from aethis_cli.source_safeguards import render_source_safeguards
 
 rulesets_app = typer.Typer(
@@ -49,8 +49,8 @@ def _build_public_table(rulesets: list[dict]) -> Table:
         [
             r.get("slug") or r.get("ruleset_id", ""),
             r.get("ruleset_id", ""),
-            r.get("name") or "[dim]—[/dim]",
-            r.get("description", "") or "[dim]—[/dim]",
+            r.get("name") or EMPTY_CELL,
+            r.get("description", "") or EMPTY_CELL,
             str(r.get("field_count", 0)),
             str(r.get("rule_count", 0)),
         ]
@@ -170,7 +170,7 @@ def list_rulesets(
         rows = [
             [
                 b["ruleset_id"],
-                b.get("name") or "[dim]—[/dim]",
+                b.get("name") or EMPTY_CELL,
                 b.get("status", ""),
                 str(b.get("total_fields", 0)),
                 str(b.get("total_rules", 0)),
@@ -216,10 +216,10 @@ def _list_rulebook_rulesets(rulebook: str) -> None:
         rows = [
             [
                 r.get("ruleset_name", ""),
-                r.get("display_name") or "[dim]—[/dim]",
+                r.get("display_name") or EMPTY_CELL,
                 str(r.get("version_count", 0)),
-                r.get("live_version") or "[dim]—[/dim]",
-                ", ".join(r.get("states", [])) or "[dim]—[/dim]",
+                r.get("live_version") or EMPTY_CELL,
+                ", ".join(r.get("states", [])) or EMPTY_CELL,
             ]
             for r in rulesets
         ]
@@ -297,11 +297,11 @@ def show_ruleset(
         return
 
     console.print(
-        f"[bold]{ruleset_name}[/bold]  in  [cyan]{rulebook}[/cyan]"
-        + (f"  · [dim]{display_name}[/dim]" if display_name else "")
+        f"[bold]{markup_safe(ruleset_name)}[/bold]  in  [cyan]{markup_safe(rulebook)}[/cyan]"
+        + (f"  · [dim]{markup_safe(display_name)}[/dim]" if display_name else "")
     )
     if live_version:
-        console.print(f"  live version: [green]{live_version}[/green]")
+        console.print(f"  live version: [green]{markup_safe(live_version)}[/green]")
     else:
         console.print("  [dim]no live version (never promoted)[/dim]")
 
@@ -319,7 +319,7 @@ def show_ruleset(
             [
                 v.get("bundle_id", ""),
                 v.get("version", ""),
-                v.get("state") or "[dim]—[/dim]",
+                v.get("state") or EMPTY_CELL,
                 (v.get("created_at") or "")[:10],
             ]
             for v in versions

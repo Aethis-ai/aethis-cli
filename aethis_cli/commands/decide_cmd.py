@@ -128,14 +128,20 @@ def decide(
         decision = contract.presented_decision(result)
         color = {"eligible": "green", "not_eligible": "red"}.get(decision, "yellow")
         console.print("\n[bold]Result[/bold]")
-        console.print(f"  Decision: [bold {color}]{decision}[/bold {color}]")
-        console.print(f"  Fields:   {result.get('fields_provided')}/{result.get('fields_evaluated')} provided")
+        console.print(f"  Decision: [bold {color}]{markup_safe(decision)}[/bold {color}]")
+        console.print(
+            f"  Fields:   {markup_safe(result.get('fields_provided'))}/"
+            f"{markup_safe(result.get('fields_evaluated'))} provided"
+        )
         if result.get("missing_fields"):
-            console.print(f"  Missing:  {', '.join(result['missing_fields'])}")
+            console.print(f"  Missing:  {markup_safe(', '.join(result['missing_fields']))}")
 
         nq = result.get("next_question")
         if nq:
-            console.print(f"  Next question: [bold]{nq['question']}[/bold]  ({nq['field_id']}, weight={nq['weight']})")
+            console.print(
+                f"  Next question: [bold]{markup_safe(nq['question'])}[/bold]  "
+                f"({markup_safe(nq['field_id'])}, weight={markup_safe(nq['weight'])})"
+            )
         path = result.get("optimal_path")
         if path:
             console.print(f"  Remaining:     {len(path)} questions (total weight={sum(q['weight'] for q in path)})")

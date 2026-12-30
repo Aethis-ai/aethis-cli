@@ -46,7 +46,7 @@ from aethis_cli.decision_view import print_blocking_errors, print_identity
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success
 from aethis_cli.prompts import confirm_or_abort
-from aethis_cli.render import Col, emit, identifier_table, is_json_requested
+from aethis_cli.render import EMPTY_CELL, Col, emit, identifier_table, is_json_requested
 
 rulebooks_app = typer.Typer(
     name="rulebooks",
@@ -161,8 +161,8 @@ def _build_rulebooks_table(rulebooks: list[dict], title: str = "Rulebooks") -> T
         [
             rb.get("slug") or rb.get("rulebook_id", ""),
             rb.get("rulebook_id", ""),
-            rb.get("name") or "[dim]—[/dim]",
-            rb.get("domain") or "[dim]—[/dim]",
+            rb.get("name") or EMPTY_CELL,
+            rb.get("domain") or EMPTY_CELL,
             rb.get("status", ""),
             str(len(rb.get("ruleset_refs", []) or [])),
         ]
