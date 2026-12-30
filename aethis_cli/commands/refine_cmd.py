@@ -30,6 +30,11 @@ def refine(
         "--seed-ruleset-id",
         help="Ruleset to seed from (defaults to the section's active ruleset)",
     ),
+    no_publish: bool = typer.Option(
+        False,
+        "--no-publish",
+        help="Leave the refined ruleset unpublished (a draft) instead of activating it",
+    ),
     poll: bool = typer.Option(True, "--poll/--no-poll", help="Poll until refinement completes"),
     timeout: int = typer.Option(DEFAULT_POLL_TIMEOUT, "--timeout", "-t", help=POLL_TIMEOUT_HELP),
     acceptance_contract: Optional[Path] = typer.Option(
@@ -51,6 +56,7 @@ def refine(
         mode="refine",
         seed_ruleset_id=seed_ruleset_id,
         extra_hint=hint,
+        no_publish=no_publish,
         model=model,
         acceptance_contract=acceptance_contract,
         thinking=thinking,

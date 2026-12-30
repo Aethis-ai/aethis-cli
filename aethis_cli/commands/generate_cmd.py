@@ -1664,9 +1664,7 @@ def _run_generate(
 ) -> None:
     """Shared machinery for ``aethis generate`` and ``aethis refine``.
 
-    ``no_publish`` defaults off, and ``aethis refine`` does not pass it: this
-    is the plumbing for one flag on one command, not a change of default for
-    everything that shares the machinery.
+    ``no_publish`` defaults off; both commands expose it as ``--no-publish``.
     """
     # This must happen before config/auth/project work: malformed explicit
     # controls must not leave any local or remote authoring side effect.

@@ -26,8 +26,10 @@ from unittest.mock import MagicMock
 
 import pytest
 import typer
+from typer.testing import CliRunner
 
 from aethis_cli.commands import generate_cmd
+from aethis_cli.main import app
 
 # One pinned field the stand-in engine will not produce, so the drift report
 # has something to say. A diff that finds nothing prints a clean line either
@@ -120,11 +122,10 @@ def test_without_the_flag_the_publish_is_unchanged(tmp_path, monkeypatch):
 
 
 def test_the_flag_defaults_off_for_every_caller(tmp_path, monkeypatch):
-    """`aethis refine` shares this machinery and was not asked to change.
+    """A caller that omits the keyword still publishes.
 
-    `_run_generate` is called by refine_cmd without the keyword, so a default
-    of True — or a required parameter — would silently change a command this
-    work never touched.
+    A default of True, or a required parameter, would silently change what
+    a run without `--no-publish` does.
     """
     _project(tmp_path)
     client = _engine(SUCCESS)
@@ -231,3 +232,22 @@ def test_no_publish_is_reachable_from_the_command_surface():
     option = inspect.signature(generate_cmd.generate).parameters["no_publish"].default
     assert "--no-publish" in option.param_decls
     assert option.default is False
+
+
+# ---------------------------------------------------------------------------
+# `aethis refine` — same ending, reached through its own command surface
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("flags, publishes", [(["--no-publish"], 0), ([], 1)])
+def test_refine_publishes_only_without_the_flag(tmp_path, monkeypatch, flags, publishes):
+    """Driven through the CLI, so both the option and its forwarding are pinned."""
+    _project(tmp_path)
+    client = _engine(SUCCESS)
+    _wire(monkeypatch, tmp_path, client)
+
+    result = CliRunner().invoke(app, ["refine", "--project-id", "proj_abc", *flags])
+
+    assert result.exit_code == 0, result.output
+    assert client.publish.call_count == publishes
+    assert ("left unpublished (--no-publish)" in " ".join(_ANSI.sub("", result.output).split())) is bool(flags)
