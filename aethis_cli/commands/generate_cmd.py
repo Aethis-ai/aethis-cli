@@ -1856,7 +1856,9 @@ def _run_generate(
                 console.print(
                     f"Bundle contract digest {markup_safe(bundle_digest)}: check it against the job status later."
                 )
-            console.print("Use 'aethis status' to check progress, or 'aethis watch' to wait for it and finish the run.")
+            console.print(
+                "Use 'aethis status' to check progress, or 'aethis watch' to wait for it and record its ruleset."
+            )
             return
 
         # Poll with progress spinner
