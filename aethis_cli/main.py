@@ -25,7 +25,7 @@ from aethis_cli.commands.profile_cmd import profile_app
 from aethis_cli.commands.projects_cmd import projects_app
 from aethis_cli.commands.init_cmd import init
 from aethis_cli.commands.login_cmd import login
-from aethis_cli.commands.generate_cmd import generate
+from aethis_cli.commands.generate_cmd import generate, watch
 from aethis_cli.commands.cancel_cmd import cancel
 from aethis_cli.commands.refine_cmd import refine
 from aethis_cli.commands.status_cmd import status
@@ -195,6 +195,7 @@ app.add_typer(fields_app, name="fields")
 app.command()(init)
 app.command()(login)
 app.command()(generate)
+app.command()(watch)
 app.command()(cancel)
 app.command()(refine)
 app.command()(status)

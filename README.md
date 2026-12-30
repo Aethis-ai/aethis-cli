@@ -202,13 +202,21 @@ The same contract and the same exit codes apply to
 | `aethis generate [--poll]` | Upload sources + guidance, trigger generation. A successful `--poll` run publishes the ruleset, making it active |
 | `aethis generate --no-publish` | The same run, leaving the ruleset an unpublished draft — for workflows where activation is separately gated |
 | `aethis generate --no-progress` | The same run without the progress animation (also accepted by `aethis refine`). The animation is already off when stdout is not a terminal |
+| `aethis watch [-p <project_id>]` | Resume watching a generation job, for example after a poll timeout, and record its ruleset. Starts and publishes nothing |
 | `aethis status [-p <project_id>]` | Check generation progress, telemetry availability, server-authoritative worker lifecycle, and retry readiness |
 | `aethis cancel [-p <project_id>] [--job-id <observed_job_id>] [--yes]` | Observe and explicitly cancel that exact in-flight job, then release only its project ownership |
 | `aethis test` | Run test cases against the latest ruleset |
 | `aethis publish [--force]` | Set the latest ruleset as active |
 | `aethis publish --source-targets <file>` | Publish with citations resolved from a YAML/JSON targets file |
 
-If polling times out, inspect the server-side run with `aethis status`. An old
+If polling times out, `aethis watch` picks the run up again: it records the
+ruleset in `.aethis/state.json` and prints the `aethis publish` command. It never
+publishes, because it cannot tell whether the ruleset has since been published
+into a rulebook from somewhere else. It refuses a job other than the recorded one
+unless you name it with `--job-id`, and a `--project-id` other than the
+directory's own project. `aethis publish` also records the ruleset it published.
+
+You can also inspect the server-side run with `aethis status`. An old
 heartbeat is monitoring evidence, not proof that the worker died, and never
 triggers cancellation automatically: use `aethis cancel`
 only when you intend to abandon it. The command observes and displays the exact

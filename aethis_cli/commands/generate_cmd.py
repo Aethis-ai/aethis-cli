@@ -1837,7 +1837,14 @@ def _run_generate(
         except ValueError as exc:
             console.print(f"[red]{escape(safe_text(str(exc)))}[/red]")
             raise typer.Exit(code=1) from None
-        write_state(project_dir, {"project_id": pid, "job_id": job["job_id"]})
+        write_state(
+            project_dir,
+            {
+                "project_id": pid,
+                "job_id": job["job_id"],
+                "run": _run_record(job["job_id"], bundle_digest),
+            },
+        )
         info(f"Generation queued (job={markup_safe(job['job_id'])})")
         shown_thinking_warnings = _render_thinking_warnings(job)
         # Surface the remaining generate budget from the POST's X-RateLimit-*
@@ -1858,7 +1865,9 @@ def _run_generate(
                 console.print(
                     f"Bundle contract digest {markup_safe(bundle_digest)}: check it against the job status later."
                 )
-            console.print("Use 'aethis status' to check progress.")
+            console.print(
+                "Use 'aethis status' to check progress, or 'aethis watch' to wait for it and record its ruleset."
+            )
             return
 
         # Poll with progress spinner
@@ -1919,6 +1928,105 @@ def _run_generate(
         render_transport_error(e, base_url=cfg.base_url)
         _invalidate_stale_pointer(project_dir, "error", produced_id=outcome.ruleset_id if outcome else None)
         raise typer.Exit(code=1)
+
+
+def _run_record(job_id: str, bundle_digest: Optional[str]) -> dict[str, Any]:
+    """What ``aethis watch`` needs to check a run's build.
+
+    Carries its own ``job_id``: an earlier CLI rewrites the top-level one and
+    leaves this behind, and it must not then be applied to that newer job.
+    """
+    return {"job_id": job_id, "bundle_contract_digest": bundle_digest}
+
+
+def watch(
+    project_id: Optional[str] = typer.Option(None, "--project-id", "-p"),
+    job_id: Optional[str] = typer.Option(
+        None,
+        "--job-id",
+        help="Watch this job even though .aethis/state.json records a different one.",
+    ),
+    timeout: int = typer.Option(DEFAULT_POLL_TIMEOUT, "--timeout", "-t", help=POLL_TIMEOUT_HELP),
+    no_progress: bool = typer.Option(False, "--no-progress", help=NO_PROGRESS_HELP),
+) -> None:
+    """Resume watching a generation job, for example after a poll timeout.
+
+    Starts nothing and publishes nothing. Waits for the job, records its
+    ruleset in .aethis/state.json and tells you how to publish it: a ruleset
+    published into a rulebook elsewhere cannot be told from an unpublished one.
+    """
+    try:
+        cfg = load_project_config()
+        api_key = resolve_api_key(cfg)
+    except ConfigError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(code=1)
+    pid = project_id or cfg.project_id
+    if not pid:
+        console.print("[red]No project_id. Run 'aethis generate' first or pass --project-id.[/red]")
+        raise typer.Exit(code=1)
+    client = make_authed_client(api_key, cfg.base_url)
+    project_dir = cfg.config_path
+    if cfg.project_id and pid != cfg.project_id:
+        console.print(
+            f"Refusing: this directory belongs to project {markup_safe(cfg.project_id)}. "
+            f"Use 'aethis status -p {markup_safe(pid)}', or run this from that project's directory.",
+            style="red",
+            soft_wrap=True,
+        )
+        raise typer.Exit(code=1)
+
+    try:
+        current = client.get_status(pid).get("job") or {}
+    except AethisAPIError as e:
+        error_panel(e)
+        raise typer.Exit(code=1)
+    observed = current.get("job_id")
+    if not observed:
+        console.print(f"[red]No generation job is reported for project {markup_safe(pid)}.[/red]")
+        raise typer.Exit(code=1)
+
+    state = read_state(project_dir)
+    expected = job_id or (state.get("job_id") if state.get("project_id") == pid else None)
+    if expected and expected != observed:
+        console.print(
+            f"Refusing: expected job {markup_safe(expected)}, but the project now reports "
+            f"{markup_safe(observed)}. To watch that one, pass --job-id {markup_safe(observed)}.",
+            style="red",
+            soft_wrap=True,
+        )
+        raise typer.Exit(code=1)
+
+    run = state.get("run") or {}
+    digest = run.get("bundle_contract_digest") if run.get("job_id") == observed else None
+    write_state(project_dir, {"project_id": pid, "job_id": observed})
+
+    outcome: Optional[GenerationOutcome] = None
+    try:
+        outcome = _poll_until_done(
+            client,
+            pid,
+            project_dir,
+            timeout,
+            no_publish=True,
+            expected_bundle_digest=digest,
+            job_id=observed,
+            no_progress=no_progress,
+            publish_command=f"aethis publish -p {pid}",
+        )
+        _report_field_diff(client, outcome.ruleset_id, project_dir, value_spaces_resolved=outcome.value_spaces_resolved)
+    except AethisAPIError as e:
+        error_panel(e)
+        _invalidate_stale_pointer(project_dir, "error", produced_id=outcome.ruleset_id if outcome else None)
+        raise typer.Exit(code=1)
+    except httpx.HTTPError as e:
+        render_transport_error(e, base_url=cfg.base_url)
+        _invalidate_stale_pointer(project_dir, "error", produced_id=outcome.ruleset_id if outcome else None)
+        raise typer.Exit(code=1)
+
+    if outcome.status != "success":
+        _invalidate_stale_pointer(project_dir, outcome.status)
+        raise typer.Exit(code=EXIT_POLL_TIMEOUT if outcome.status == "timeout" else 1)
 
 
 class BundleContractError(Exception):
@@ -2467,6 +2575,7 @@ def _poll_until_done(
     expected_bundle_digest: Optional[str] = None,
     job_id: Optional[str] = None,
     no_progress: bool = False,
+    publish_command: Optional[str] = None,
 ) -> GenerationOutcome:
     """Poll a generation to completion and report how it ended.
 
@@ -2481,6 +2590,9 @@ def _poll_until_done(
     threaded down to here rather than handled by the caller because this is
     where the publish happens, and a caller that published afterwards would
     reintroduce the activation the flag exists to prevent.
+
+    ``publish_command`` also means no publish: it is the command to print
+    instead, for a caller that leaves activation to the user.
     """
     deadline = time.monotonic() + timeout
     with Progress(
@@ -2592,6 +2704,16 @@ def _poll_until_done(
                     # the one ending that reads like it worked.
                     _invalidate_stale_pointer(project_dir, "no-id")
                 console.print()
+                if publish_command:
+                    shown = f": {markup_safe(ruleset_id)}" if ruleset_id else " generated"
+                    success(f"Done! Ruleset{shown} — not published.")
+                    console.print(f"  To activate it:   {markup_safe(publish_command)}", soft_wrap=True)
+                    console.print(
+                        "[dim]If it was already published into a rulebook, use "
+                        "'aethis rulesets promote-to-live' instead.[/dim]"
+                    )
+                    render_source_safeguards(terminal)
+                    return GenerationOutcome("success", ruleset_id, job.get("value_spaces_resolved"))
                 if no_publish:
                     # Publishing ACTIVATES the ruleset, which is the wrong
                     # ending for authoring that must leave a draft behind. Say
@@ -2661,6 +2783,7 @@ def _poll_until_done(
     # soft_wrap: these are commands to copy, so they must not be broken mid-line.
     shown_pid = markup_safe(pid)
     console.print(f"  Check it:   aethis status -p {shown_pid}", soft_wrap=True)
+    console.print(f"  Keep watching:   aethis watch -p {shown_pid}", soft_wrap=True)
     if not no_publish:
         console.print(f"  Once the job reports success, activate it:   aethis publish -p {shown_pid}", soft_wrap=True)
         if expected_bundle_digest:

@@ -11,6 +11,8 @@ Contract:
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -29,7 +31,7 @@ def _mock_cfg_and_key():
     cfg = MagicMock()
     cfg.base_url = "http://test.invalid"
     cfg.project_id = "proj_test"
-    cfg.config_path = "/tmp/.aethis"
+    cfg.config_path = Path(tempfile.mkdtemp())
     return cfg
 
 
