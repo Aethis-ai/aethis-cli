@@ -366,9 +366,9 @@ def set_fields(
     if not isinstance(fields, list) or not fields:
         raise typer.BadParameter(f"{file} must contain a non-empty list of field specs.")
 
-    # A rulebook may name a collection whose ``items`` live on a member
-    # ruleset, so no row here is required to declare them.
-    errors = validate_fields_list(fields, items_required_for=set())
+    # A rulebook row may leave a collection's ``items`` or an enum's members to
+    # the member ruleset, so neither is required here.
+    errors = validate_fields_list(fields, items_required_for=set(), enum_members_required=False)
     if errors:
         console.print(f"[red]{markup_safe(file)} is invalid:[/red]")
         for error in errors:
