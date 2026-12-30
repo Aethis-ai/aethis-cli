@@ -706,7 +706,11 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     # The ledger describes one project's uploads. Older state files do not name
     # it, so fall back to the recorded project.
     owner = state.get("uploaded_sources_project") or state.get("project_id")
-    ledger = dict(state.get("uploaded_sources") or {}) if owner in (None, pid) else {}
+    ledger = dict(state.get("uploaded_sources") or {})
+    if owner not in (None, pid):
+        # Keep hidden paths: the hidden-file notice needs them to name files the
+        # other project still holds. The scan never picks them up.
+        ledger = {name: mtime for name, mtime in ledger.items() if _hidden(Path(name))}
     to_upload = []
     for f in files:
         rel = str(f.resolve().relative_to(root))

@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 from typer.testing import CliRunner
 
-from aethis_cli.commands.generate_cmd import _poll_until_done, _upload_sources
+from aethis_cli.commands.generate_cmd import _poll_until_done, _report_hidden_on_server, _upload_sources
 from aethis_cli.config import read_state, write_state
 from aethis_cli.main import app
 
@@ -63,6 +63,23 @@ def test_commands_defaulting_to_the_recorded_ruleset_warn(
     result = CliRunner().invoke(app, argv)
 
     assert "job_2" in result.stderr
+
+
+def test_switching_project_keeps_the_hidden_file_notice(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "sources").mkdir()
+    (tmp_path / "sources" / "a.md").write_text("text")
+    client = MagicMock()
+    client.upload_sources.return_value = {"new": 1, "reused": 0}
+    client.list_sources.return_value = {"sources": []}
+    # A release before 0.57.0 uploaded a file from a hidden folder to proj_a.
+    write_state(tmp_path, {"project_id": "proj_a", "uploaded_sources": {".git/config": 1}})
+
+    _upload_sources(client, "proj_b", tmp_path)
+
+    client.peek_sources.return_value = {"sources": [{"filename": "config", "source_id": "s0", "status": "active"}]}
+    capsys.readouterr()
+    _report_hidden_on_server(client, "proj_a", tmp_path)
+    assert ".git/config" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("legacy", [False, True])
