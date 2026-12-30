@@ -618,7 +618,7 @@ aethis --install-completion bash   # or zsh, fish, powershell
 ## Troubleshooting
 
 **`aethis generate` times out but server continues**
-The server finishes even if your client disconnects. Wait 10–15 min, then run `aethis rulesets list` — if the ruleset appeared, run `aethis test` and `aethis publish`. Do not re-trigger generation; that creates a duplicate run.
+`generate` and `refine` watch the job for 30 minutes by default (`--timeout <seconds>` changes it). Stopping the watch does not stop the job, so the command exits with code `5`, not the `1` it uses for a failure. Check the job with `aethis status -p <project_id>`; once it reports success, run `aethis publish -p <project_id>` to activate the result (skip this if you wanted a `--no-publish` draft). Do not re-trigger generation; that creates a duplicate run.
 
 **`aethis publish` fails with "tests are failing"**
 `publish` refuses a ruleset with failing tests. Fix with guidance + regenerate, or pass `--force` (not recommended for production).

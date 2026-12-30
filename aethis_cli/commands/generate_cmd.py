@@ -38,6 +38,15 @@ from aethis_cli.output import console, error_panel, info, render_transport_error
 from aethis_cli.source_safeguards import render_source_safeguards
 
 
+DEFAULT_POLL_TIMEOUT = 1800
+#: The poll stopped watching before the job finished. Distinct from exit 1 so a
+#: script can tell "still waiting" from "the generation failed".
+EXIT_POLL_TIMEOUT = 5
+POLL_TIMEOUT_HELP = (
+    f"Seconds to watch the job when polling. It keeps running on the server afterwards; exit code {EXIT_POLL_TIMEOUT}."
+)
+
+
 class AcceptanceContractError(ValueError):
     """A local acceptance-contract input cannot safely reach an engine."""
 
@@ -1585,7 +1594,7 @@ def generate(
     ),
     project_id: Optional[str] = typer.Option(None, "--project-id", "-p"),
     poll: bool = typer.Option(True, "--poll/--no-poll", help="Poll until generation completes"),
-    timeout: int = typer.Option(600, "--timeout", "-t", help="Polling timeout in seconds"),
+    timeout: int = typer.Option(DEFAULT_POLL_TIMEOUT, "--timeout", "-t", help=POLL_TIMEOUT_HELP),
     mode: str = typer.Option(
         "fresh",
         "--mode",
@@ -1853,7 +1862,7 @@ def _run_generate(
 
         if outcome.status != "success":
             _invalidate_stale_pointer(project_dir, outcome.status)
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=EXIT_POLL_TIMEOUT if outcome.status == "timeout" else 1)
 
     except AcceptanceContractError as e:
         console.print(f"[red]Acceptance contract rejected: {e}[/red]")
@@ -2427,7 +2436,7 @@ def _poll_until_done(
     client: AethisClient,
     pid: str,
     project_dir: Path,
-    timeout: int = 600,
+    timeout: int = DEFAULT_POLL_TIMEOUT,
     *,
     no_publish: bool = False,
     shown_thinking_warnings: Optional[set[tuple[str, str]]] = None,
@@ -2459,6 +2468,7 @@ def _poll_until_done(
         blips = 0
         total_blips = 0  # reported at the deadline, never used to abort
         blip_trace_shown = False
+        last_status: Optional[str] = None
         while time.monotonic() < deadline:
             try:
                 result = client.get_status(pid)
@@ -2500,6 +2510,7 @@ def _poll_until_done(
             if isinstance(pct, bool) or not isinstance(pct, (int, float)):
                 pct = 0
             job_status = job.get("status", "unknown")
+            last_status = job_status
             progress.update(task, completed=pct, description=f"[cyan]{format_poll_description(job)}[/cyan]")
 
             if job_status == "success":
@@ -2612,9 +2623,18 @@ def _poll_until_done(
             time.sleep(3)
 
     console.print(
-        f"\n[bold red]Timed out after {timeout}s.[/bold red] "
-        f"Use 'aethis status -p {pid}' to inspect the server heartbeat and convergence."
+        f"\n[bold red]Timed out after {timeout}s.[/bold red] This command stopped watching; the job "
+        f"has not been reported as failed (last reported status: {escape(safe_text(str(last_status or 'none')))})."
     )
+    # soft_wrap: these are commands to copy, so they must not be broken mid-line.
+    console.print(f"  Check it:   aethis status -p {pid}", soft_wrap=True)
+    if not no_publish:
+        console.print(f"  Once the job reports success, activate it:   aethis publish -p {pid}", soft_wrap=True)
+        if expected_bundle_digest:
+            console.print(
+                f"  Before publishing, check the job's bundle contract digest is {expected_bundle_digest}.",
+                soft_wrap=True,
+            )
     console.print(
         f"[dim]If you intend to abandon a stale run, use 'aethis cancel -p {pid}'. "
         "Cancellation releases the project but may not stop an already-running worker.[/dim]"

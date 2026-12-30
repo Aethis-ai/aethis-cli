@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from aethis_cli.commands.generate_cmd import _run_generate
+from aethis_cli.commands.generate_cmd import DEFAULT_POLL_TIMEOUT, POLL_TIMEOUT_HELP, _run_generate
 
 
 def refine(
@@ -26,7 +26,7 @@ def refine(
         help="Ruleset to seed from (defaults to the section's active ruleset)",
     ),
     poll: bool = typer.Option(True, "--poll/--no-poll", help="Poll until refinement completes"),
-    timeout: int = typer.Option(600, "--timeout", "-t", help="Polling timeout in seconds"),
+    timeout: int = typer.Option(DEFAULT_POLL_TIMEOUT, "--timeout", "-t", help=POLL_TIMEOUT_HELP),
     acceptance_contract: Optional[Path] = typer.Option(
         None,
         "--acceptance-contract",
