@@ -131,7 +131,7 @@ allowed models and rejects an unknown one with the allowed values; without
 `--model` the engine picks its default. For `--model deepseek-flash`, set `DEEPSEEK_API_KEY`; to use another
 environment variable, name it yourself with `AETHIS_DEEPSEEK_KEY_ENV` (see
 [Which keys are read, and where they go](#which-keys-are-read-and-where-they-go)).
-The DeepSeek credential is sent only with generation.
+The DeepSeek credential is sent only with generation. Without a DeepSeek key the command stops before uploading anything.
 This option requires an engine supporting model selection. Live-provider
 validation has passed; the matching engine and CLI releases are still pending.
 

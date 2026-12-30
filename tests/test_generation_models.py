@@ -328,3 +328,31 @@ def test_unknown_model_with_markup_is_rendered_literally(tmp_path, monkeypatch: 
         generate_cmd._run_generate(project_id="p", poll=False, timeout=30, model="evil[/red]")
     assert stopped.value.exit_code == 2
     assert "evil[/red]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("designated", [None, "MY_DEEPSEEK_KEY"])
+@pytest.mark.parametrize("command", ["generate", "refine"])
+def test_deepseek_without_a_key_stops_before_any_upload(
+    command: str, designated: str | None, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_generate_no_publish import SUCCESS, _engine, _project, _wire
+
+    _project(tmp_path)
+    client = _engine(SUCCESS)
+    client.generation_models.return_value = MODELS
+    _wire(monkeypatch, tmp_path, client)
+    generate_cmd.load_project_config().deepseek_key_env = "DEEPSEEK_API_KEY"
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.delenv("AETHIS_DEEPSEEK_KEY_ENV", raising=False)
+    if designated:
+        monkeypatch.setenv("AETHIS_DEEPSEEK_KEY_ENV", designated)
+        monkeypatch.delenv(designated, raising=False)
+
+    result = CliRunner().invoke(app, [command, "--model", DEEPSEEK_MODEL, "--project-id", "p", "--no-poll"])
+
+    assert result.exit_code == 1, result.output
+    output = " ".join(result.output.split())
+    assert f"set {designated or 'DEEPSEEK_API_KEY'}" in output
+    assert "AETHIS_DEEPSEEK_KEY_ENV" in output
+    # Only the model list was read: nothing was created, uploaded or started.
+    assert [name for name, _, _ in client.method_calls] == ["generation_models"]
