@@ -360,7 +360,11 @@ def _rulesets_in_rulebook(capsys, tmp_path):
 
 
 def _ruleset_versions(capsys, tmp_path):
-    result = {"versions": [{"bundle_id": H, "version": H, "state": H, "created_at": H}]}
+    result = {
+        "display_name": H,
+        "live_version": H,
+        "versions": [{"bundle_id": H, "version": H, "state": H, "created_at": H}],
+    }
     return _listing("show_ruleset_in_rulebook", result, ["rulesets", "show", "rb_1", "name"], "rulesets_cmd")
 
 
@@ -381,6 +385,38 @@ def _fields_list(capsys, tmp_path):
         "fields": [{"field_id": H, "field_type": H, "description": H, "enum_values": [H]}]
     }
     return _invoke(["fields", "-b", "a:20260101-abc1234"], fields_cmd__load_client_or_anon=_loader(client))
+
+
+def _rulesets_project_title(capsys, tmp_path):
+    row = {"ruleset_id": H, "name": H}
+    return _listing("list_rulesets", [row], ["rulesets", "list", "-p", H], "rulesets_cmd")
+
+
+def _fields_title(capsys, tmp_path):
+    client = MagicMock()
+    client.get_schema.return_value = {"fields": [{"field_id": H, "field_type": H, "description": H}]}
+    return _invoke(["fields", "-b", H], fields_cmd__load_client_or_anon=_loader(client))
+
+
+def _explain_title(capsys, tmp_path):
+    client = MagicMock(base_url="https://x.example")
+    client.explain.return_value = {"criteria": [{"group": H, "title": H, "rule_text": H}]}
+    return _invoke(["explain", "-b", H], explain_cmd__load_client_or_anon=_loader(client))
+
+
+def _decide_result(capsys, tmp_path):
+    client = MagicMock(base_url="https://x.example")
+    client.decide.return_value = {
+        "decision": H,
+        "fields_provided": H,
+        "fields_evaluated": H,
+        "missing_fields": [H],
+        "next_question": {"question": H, "field_id": H, "weight": H},
+    }
+    return _invoke(
+        ["decide", "-b", "a:20260101-abc1234", "-i", "{}"],
+        decide_cmd__load_client_or_anon=_loader(client),
+    )
 
 
 def test_two_values_cannot_combine_into_markup(capsys, tmp_path) -> None:
@@ -461,6 +497,10 @@ def test_list_tables_escape_control_characters(capsys) -> None:
         _ruleset_versions,
         _rulebooks_list,
         _fields_list,
+        _rulesets_project_title,
+        _fields_title,
+        _explain_title,
+        _decide_result,
     ],
     ids=lambda f: f.__name__.lstrip("_"),
 )

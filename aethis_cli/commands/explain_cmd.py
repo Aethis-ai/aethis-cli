@@ -14,7 +14,7 @@ from aethis_cli.config import load_client_or_anon, recorded_ruleset_id
 from aethis_cli.decision_view import print_identity, print_sources
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel
-from aethis_cli.render import emit, is_json_requested
+from aethis_cli.render import emit, is_json_requested, title_text
 
 
 def explain(
@@ -78,7 +78,7 @@ def explain(
     print_identity(result)
 
     def _build_rules_table() -> Table:
-        table = Table(title=f"Rules — {ruleset_id}")
+        table = Table(title=title_text(f"Rules — {ruleset_id}"))
         table.add_column("Group", style="cyan")
         table.add_column("Title")
         table.add_column("Rule")

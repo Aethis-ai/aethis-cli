@@ -297,11 +297,11 @@ def show_ruleset(
         return
 
     console.print(
-        f"[bold]{ruleset_name}[/bold]  in  [cyan]{rulebook}[/cyan]"
-        + (f"  · [dim]{display_name}[/dim]" if display_name else "")
+        f"[bold]{markup_safe(ruleset_name)}[/bold]  in  [cyan]{markup_safe(rulebook)}[/cyan]"
+        + (f"  · [dim]{markup_safe(display_name)}[/dim]" if display_name else "")
     )
     if live_version:
-        console.print(f"  live version: [green]{live_version}[/green]")
+        console.print(f"  live version: [green]{markup_safe(live_version)}[/green]")
     else:
         console.print("  [dim]no live version (never promoted)[/dim]")
 

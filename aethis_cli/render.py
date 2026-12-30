@@ -249,6 +249,11 @@ _MIN_TEXT_WIDTH = 10
 EMPTY_CELL = Text("—", style="dim")
 
 
+def title_text(title: str) -> Text:
+    """A table title that may hold an id: printed as it is, in the title style."""
+    return Text(safe_text(title), style="table.title")
+
+
 def identifier_table(
     title: str,
     columns: Sequence[Col],
@@ -281,7 +286,7 @@ def identifier_table(
         shown.remove(max(shown, key=lambda i: columns[i].drop))
 
     whole = fits()
-    table = Table(title=title)
+    table = Table(title=title_text(title))
     for i in shown:
         col = columns[i]
         table.add_column(
