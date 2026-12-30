@@ -145,10 +145,30 @@ def test_init_gitignore_keeps_state_and_hides_the_rest_of_aethis_dir(tmp_path, m
         assert code in (0, 1), code
         return code == 0
 
-    assert not ignored(".aethis/state.json")
-    assert ignored(".aethis/secrets/key")
-    assert ignored(".aethis/cache/entry")
-    assert ignored(".aethis/anything-else")
+    # At the project root, and in folders below it that have no .gitignore.
+    for state_dir in (".aethis", "rulesets/by-hand/.aethis"):
+        assert not ignored(f"{state_dir}/state.json"), state_dir
+        assert ignored(f"{state_dir}/secrets/key"), state_dir
+        assert ignored(f"{state_dir}/cache/entry"), state_dir
+        assert ignored(f"{state_dir}/anything-else"), state_dir
+
+
+def test_init_gitignore_keeps_state_when_the_enclosing_repo_ignores_aethis_dir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git = ["git", "-C", str(tmp_path), "-c", f"core.excludesFile={os.devnull}"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    (tmp_path / ".gitignore").write_text(".aethis/\n")
+    with _patch_auth_present():
+        result = runner.invoke(app, ["init", "test-proj"])
+    assert result.exit_code == 0, result.output
+
+    def ignored(path: str) -> bool:
+        code = subprocess.run([*git, "check-ignore", "-q", path]).returncode
+        assert code in (0, 1), code
+        return code == 0
+
+    assert not ignored("test-proj/.aethis/state.json")
+    assert ignored("test-proj/.aethis/secrets/key")
 
 
 @pytest.mark.parametrize("kind", ["ruleset", "rulebook"])

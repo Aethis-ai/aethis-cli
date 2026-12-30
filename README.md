@@ -412,11 +412,12 @@ my-rules/
     scenarios.yaml       # test cases
   .gitignore
   .aethis/
-    state.json           # tracked IDs (project, ruleset, job); written by the CLI
+    state.json           # IDs, test counts, source upload record; written by the CLI
 ```
 
 Commit `.aethis/state.json` so that a clone or CI run knows which ruleset to use.
 The scaffolded `.gitignore` keeps it and ignores everything else in `.aethis/`.
+The file lists the names of uploaded source files, including any you do not commit.
 
 ### What is uploaded from sources/
 

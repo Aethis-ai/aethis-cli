@@ -62,11 +62,13 @@ tests:
 """
 
 # Commit state.json: it holds the project and ruleset ids later commands default
-# to. `.aethis/*` rather than `.aethis/`, because git cannot re-include a file
-# inside an ignored directory.
+# to. The contents are ignored, not the folder, because git cannot re-include a
+# file inside an ignored folder. `**/` reaches folders below the project root,
+# and the first line undoes a `.aethis/` rule in an enclosing repository.
 GITIGNORE = """\
-.aethis/*
-!.aethis/state.json
+!**/.aethis/
+**/.aethis/*
+!**/.aethis/state.json
 """
 
 _NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
