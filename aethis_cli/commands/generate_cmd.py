@@ -25,6 +25,7 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.client import AethisClient, is_deepseek_model, normalize_thinking
 from aethis_cli.config import (
+    deepseek_key_env_name,
     load_project_config,
     make_authed_client,
     read_state,
@@ -1708,6 +1709,15 @@ def _run_generate(
                 f"This engine accepts: {', '.join(sorted(allowed))}.[/red]"
             )
             raise typer.Exit(code=2)
+
+    # Without a key the run cannot succeed: stop before anything is uploaded.
+    if is_deepseek_model(model) and not deepseek_key:
+        console.print(
+            f"[red]{escape(safe_text(model))} needs a DeepSeek API key: set "
+            f"{escape(safe_text(deepseek_key_env_name(cfg)))} "
+            "(or name another variable with AETHIS_DEEPSEEK_KEY_ENV).[/red]"
+        )
+        raise typer.Exit(code=1)
 
     if thinking is not None:
         properties = client.generation_mode_request_properties()

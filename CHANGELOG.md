@@ -20,6 +20,7 @@ Changed:
 
 Fixed:
 
+- `aethis generate` and `aethis refine` with a `deepseek-*` model and no DeepSeek key now stop before creating or uploading anything, and name the variable to set. Before, everything was uploaded and the server's refusal could read as a temporary outage.
 - `aethis rulebooks set-fields` now runs shape checks on the fields file before sending it, and exits with code 1 listing what is wrong (for example a missing or duplicate key, or an unknown `sort`). Some files that used to upload are now refused. Unlike `fields.yaml` under `generate`, an `enum` row does not need members and a collection row does not need `items`. The server still makes its own checks.
 - A field `key` that is a list or mapping is now reported as an error instead of ending in a traceback.
 - `aethis generate` and `aethis refine` no longer draw the progress animation when stdout is not a terminal, even if `FORCE_COLOR` is set, so logs hold the outcome and not thousands of redraws. A new `--no-progress` flag turns it off at a terminal too, including a pseudo-terminal opened by a script or CI runner.

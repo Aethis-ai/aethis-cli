@@ -812,15 +812,19 @@ def set_active_profile(name: str) -> None:
     save_credentials(creds)
 
 
-def resolve_deepseek_key(config: ProjectConfig) -> Optional[str]:
-    """Read the generation-only DeepSeek credential from the variable the user designated.
+def deepseek_key_env_name(config: ProjectConfig) -> str:
+    """Name of the variable the DeepSeek credential is read from.
 
     Default ``DEEPSEEK_API_KEY``; ``AETHIS_DEEPSEEK_KEY_ENV`` names another.
     """
-    name = _designated_env_name(
+    return _designated_env_name(
         "AETHIS_DEEPSEEK_KEY_ENV",
         config.deepseek_key_env,
         "DEEPSEEK_API_KEY",
         where=str(config.config_path / "aethis.yaml"),
     )
-    return os.environ.get(name) or None
+
+
+def resolve_deepseek_key(config: ProjectConfig) -> Optional[str]:
+    """Read the generation-only DeepSeek credential from the variable the user designated."""
+    return os.environ.get(deepseek_key_env_name(config)) or None
