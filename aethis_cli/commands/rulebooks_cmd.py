@@ -323,7 +323,8 @@ def create_rulebook(
         error_panel(e)
         raise typer.Exit(code=1)
 
-    success(f"Created rulebook {rb['rulebook_id']}" + (f" (slug: {rb['slug']})" if rb.get("slug") else ""))
+    slug_note = f" (slug: {rb['slug']})" if rb.get("slug") else ""
+    success(markup_safe(f"Created rulebook {rb['rulebook_id']}{slug_note}"))
     console.print_json(data=rb)
 
 
@@ -378,7 +379,7 @@ def set_fields(
         raise typer.Exit(code=1)
 
     success(f"Set {len(result['fields'])} field(s) on rulebook {rulebook}")
-    console.print(f"Lock state: [cyan]{result['field_lock_state']}[/cyan]")
+    console.print(f"Lock state: [cyan]{markup_safe(result['field_lock_state'])}[/cyan]")
 
 
 # ============================================================================
@@ -436,7 +437,7 @@ def get_fields(
         emit(result)
         return
 
-    console.print(f"Lock state: [cyan]{result['field_lock_state']}[/cyan]")
+    console.print(f"Lock state: [cyan]{markup_safe(result['field_lock_state'])}[/cyan]")
     fields = result.get("fields", [])
     if not fields:
         console.print("[dim]No fields locked yet.[/dim]")
@@ -582,7 +583,7 @@ def activate_rulebook(
     except AethisAPIError as e:
         error_panel(e)
         raise typer.Exit(code=1)
-    success(f"Activated rulebook {rulebook} (status: {result.get('status')})")
+    success(f"Activated rulebook {markup_safe(rulebook)} (status: {markup_safe(result.get('status'))})")
 
 
 @rulebooks_app.command(name="archive")
@@ -598,7 +599,7 @@ def archive_rulebook(
     except AethisAPIError as e:
         error_panel(e)
         raise typer.Exit(code=1)
-    success(f"Archived rulebook {rulebook} (status: {result.get('status')})")
+    success(f"Archived rulebook {markup_safe(rulebook)} (status: {markup_safe(result.get('status'))})")
 
 
 # ============================================================================
@@ -731,7 +732,7 @@ def schema_rulebook(
     if not is_json_requested():
         engine_version = result.get("engine_version")
         if engine_version:
-            console.print(f"[dim]Engine: {engine_version}[/dim]")
+            console.print(f"[dim]Engine: {markup_safe(engine_version)}[/dim]")
 
     emit(result)
 

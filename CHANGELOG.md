@@ -4,6 +4,7 @@
 
 Security:
 
+- More values are now printed as they are, outside the list tables: `whoami` and `status` identity, `publish`, rulebook field lock state, the invalid ruleset id error, the stale-ruleset warnings, `generate` job, project and field messages, the create, activate, archive and cancel messages, and `guidance list`. An id with a control character that makes the request URL invalid now gives an error message instead of a traceback.
 - The `list` tables for projects, rulesets and rulebooks, the ruleset version table and `aethis fields` now print server-supplied values as they are, including the ids in their titles and the version history heading. Before, a `[link=...]` tag in a name became a live link and a stray `[/x]` tag crashed the command.
 - Text returned by the server (error messages and hints, decision and explanation output, source citations, review and discovery results, names and test results) is now printed with terminal control characters and bidirectional overrides shown as visible escapes such as `\x1b`, and square brackets in it are no longer read as styling or links. A newline inside such a value becomes a space, except in `aethis review --coach` prose, where each line now starts with `│`. `--json` output is not changed.
 

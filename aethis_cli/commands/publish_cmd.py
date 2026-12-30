@@ -7,6 +7,7 @@ from typing import Optional
 
 import typer
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.config import load_project_config, make_authed_client, resolve_api_key
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success, warn
@@ -32,7 +33,7 @@ def _print_resolutions(resolutions: list) -> None:
         if res.kind == "artefact":
             note = " [dim](reused existing upload — identical bytes)[/dim]" if res.reused else ""
             console.print(
-                f"  [cyan]{res.key}[/cyan]  [magenta]artefact[/magenta] {res.detail}{note}",
+                f"  [cyan]{markup_safe(res.key)}[/cyan]  [magenta]artefact[/magenta] {markup_safe(res.detail)}{note}",
                 highlight=False,
             )
             console.print(
@@ -42,7 +43,7 @@ def _print_resolutions(resolutions: list) -> None:
             )
         else:
             console.print(
-                f"  [cyan]{res.key}[/cyan]  [green]url[/green] {res.detail}",
+                f"  [cyan]{markup_safe(res.key)}[/cyan]  [green]url[/green] {markup_safe(res.detail)}",
                 highlight=False,
             )
             console.print(
@@ -75,8 +76,8 @@ def _verify_citations_landed(client, ruleset_id: Optional[str], sent_keys: set) 
         explained = client.explain(ruleset_id) or {}
     except Exception as exc:  # noqa: BLE001 - never fail a successful publish
         console.print(
-            f"[dim]Could not read the ruleset back to verify citations ({exc}). "
-            f"Check with: aethis explain --ruleset-id {ruleset_id}[/dim]"
+            f"[dim]Could not read the ruleset back to verify citations ({markup_safe(exc)}). "
+            f"Check with: aethis explain --ruleset-id {markup_safe(ruleset_id)}[/dim]"
         )
         return
 
@@ -288,20 +289,20 @@ def publish(
     msg = f"Published ruleset {result.get('ruleset_id')}"
     if result.get("slug"):
         msg += f" — slug: {result['slug']}"
-    success(msg)
+    success(markup_safe(msg))
     _verify_citations_landed(client, result.get("ruleset_id"), set(wire_targets))
     if result.get("state") == "testing" and result.get("rulebook_id"):
         # Rulebook-mode publish: surface the next step explicitly so
         # users don't wonder why /decide doesn't return their ruleset
         # yet — the ruleset is in `testing`, not `live`.
         console.print(
-            f"  rulebook: [cyan]{result['rulebook_id']}[/cyan] · "
-            f"ruleset_name: [cyan]{result.get('ruleset_name')}[/cyan] · "
+            f"  rulebook: [cyan]{markup_safe(result['rulebook_id'])}[/cyan] · "
+            f"ruleset_name: [cyan]{markup_safe(result.get('ruleset_name'))}[/cyan] · "
             f"state: [yellow]testing[/yellow]"
         )
         console.print(
             f"  [dim]promote with: aethis rulesets promote-to-live "
-            f"{result['rulebook_id']} {result.get('ruleset_name')} "
-            f"{result.get('ruleset_id')}[/dim]"
+            f"{markup_safe(result['rulebook_id'])} {markup_safe(result.get('ruleset_name'))} "
+            f"{markup_safe(result.get('ruleset_id'))}[/dim]"
         )
     render_source_safeguards(result)

@@ -468,7 +468,8 @@ def archive_ruleset(
         error_panel(e)
         raise typer.Exit(code=1)
 
-    success(f"Ruleset {ruleset_id} archived (was: {result.get('previous_status', 'unknown')})")
+    previous = markup_safe(result.get("previous_status", "unknown"))
+    success(f"Ruleset {markup_safe(ruleset_id)} archived (was: {previous})")
 
     if result.get("warning"):
         warn(result["warning"])

@@ -8,6 +8,7 @@ from typing import Optional
 import typer
 import yaml
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.config import load_project_config, make_authed_client, resolve_api_key
 from aethis_cli.errors import AethisAPIError, ConfigError
 from aethis_cli.output import console, error_panel, success
@@ -60,11 +61,12 @@ def list_hints(
             "human": "[green]human[/green]",
             "agent": "[yellow]agent[/yellow]",
             "feedback": "[cyan]feedback[/cyan]",
-        }.get(h.get("source", "human"), h.get("source", ""))
+        }.get(h.get("source", "human")) or markup_safe(h.get("source", ""))
         active = "active" if h.get("active", True) else "[dim]inactive[/dim]"
-        version = f"v{h.get('version', 1)}"
+        version = markup_safe(f"v{h.get('version', 1)}")
         console.print(f"  {source_label} {version} {active}")
-        console.print(f"    {h['guidance_text'][:100]}{'...' if len(h['guidance_text']) > 100 else ''}")
+        text = h["guidance_text"]
+        console.print(f"    {markup_safe(text[:100])}{'...' if len(text) > 100 else ''}")
         console.print()
 
 

@@ -10,6 +10,7 @@ from typing import Optional
 import httpx
 import typer
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli._version import __version__
 from aethis_cli.auth_helpers import RUNTIME
 from aethis_cli.errors import AethisAPIError, AuthenticationError, AuthRequired, ConfigError
@@ -238,7 +239,7 @@ def cli() -> None:
     try:
         app()
     except ConfigError as e:
-        console.print(f"[red]Error:[/red] {e}")
+        console.print(f"[red]Error:[/red] {markup_safe(e)}")
         raise SystemExit(1)
     except AuthRequired:
         # Lazy-auth helper already printed the user-facing line before raising
@@ -246,10 +247,19 @@ def cli() -> None:
         # exit cleanly here.
         raise SystemExit(1)
     except AuthenticationError as e:
-        console.print(f"[red]Auth error:[/red] {e}")
+        console.print(f"[red]Auth error:[/red] {markup_safe(e)}")
         raise SystemExit(1)
     except AethisAPIError as e:
         render_api_error(e.status_code, e.detail)
+        raise SystemExit(1)
+    except httpx.InvalidURL as e:
+        # Not an HTTPError. An id with a control character in it (from the
+        # command line or .aethis/state.json) ends up in the request path.
+        console.print(
+            f"[red]Invalid request URL: {markup_safe(e)}.[/red]\n"
+            "[dim]Check the ids you passed and those in .aethis/state.json.[/dim]",
+            highlight=False,
+        )
         raise SystemExit(1)
     except httpx.HTTPError as e:
         # Unreachable / slow API, DNS failure, TLS error, etc. Render one
