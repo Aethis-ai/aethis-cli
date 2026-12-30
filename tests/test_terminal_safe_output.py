@@ -330,6 +330,59 @@ def _usage(capsys, tmp_path):
     )
 
 
+def _listing(method: str, result: object, args: list[str], module: str, **patches: object) -> str:
+    client = MagicMock()
+    getattr(client, method).return_value = result
+    patches[f"{module}__load_client_or_fallback"] = _loader(client)
+    return _invoke(args, **patches)
+
+
+def _projects_list(capsys, tmp_path):
+    row = {"project_id": H, "name": H, "status": H, "latest_ruleset_id": H, "created_at": H}
+    return _listing("list_projects", [row], ["projects", "list"], "projects_cmd")
+
+
+def _rulesets_public(capsys, tmp_path):
+    client = MagicMock()
+    client.__enter__.return_value = client
+    client.list_public_rulesets.return_value = [{"slug": H, "ruleset_id": H, "name": H, "description": H}]
+    return _invoke(["rulesets", "list", "--public"], rulesets_cmd__make_anonymous_client=MagicMock(return_value=client))
+
+
+def _rulesets_project(capsys, tmp_path):
+    row = {"ruleset_id": H, "name": H, "status": H, "version": H, "created_at": H}
+    return _listing("list_rulesets", [row], ["rulesets", "list", "-p", "proj_1"], "rulesets_cmd")
+
+
+def _rulesets_in_rulebook(capsys, tmp_path):
+    row = {"ruleset_name": H, "display_name": H, "live_version": H, "states": [H]}
+    return _listing("list_rulesets_in_rulebook", {"rulesets": [row]}, ["rulesets", "list", "rb_1"], "rulesets_cmd")
+
+
+def _ruleset_versions(capsys, tmp_path):
+    result = {"versions": [{"bundle_id": H, "version": H, "state": H, "created_at": H}]}
+    return _listing("show_ruleset_in_rulebook", result, ["rulesets", "show", "rb_1", "name"], "rulesets_cmd")
+
+
+def _rulebooks_list(capsys, tmp_path):
+    row = {"slug": H, "rulebook_id": H, "name": H, "domain": H, "status": H}
+    return _listing(
+        "list_rulebooks",
+        [row],
+        ["rulebooks", "list"],
+        "rulebooks_cmd",
+        rulebooks_cmd__resolve_cached_key=MagicMock(return_value="k"),
+    )
+
+
+def _fields_list(capsys, tmp_path):
+    client = MagicMock()
+    client.get_schema.return_value = {
+        "fields": [{"field_id": H, "field_type": H, "description": H, "enum_values": [H]}]
+    }
+    return _invoke(["fields", "-b", "a:20260101-abc1234"], fields_cmd__load_client_or_anon=_loader(client))
+
+
 def test_two_values_cannot_combine_into_markup(capsys, tmp_path) -> None:
     """Each half is inert alone; side by side they spell a Rich tag."""
     from aethis_cli.commands.decide_cmd import _print_explanation, _print_trace
@@ -371,7 +424,6 @@ def test_markup_safe_renders_the_value_unchanged(value: str) -> None:
 
 def test_list_tables_escape_control_characters(capsys) -> None:
     client = MagicMock()
-    # No markup here: the shared list table lets cells carry markup of their own.
     name = "A\x1b[2J\x9b31m\u202e"
     client.list_projects.return_value = [{"project_id": "proj_1", "name": name, "status": "ready"}]
     out = _invoke(["projects", "list"], projects_cmd__load_client_or_fallback=_loader(client))
@@ -402,8 +454,27 @@ def test_list_tables_escape_control_characters(capsys) -> None:
         _explain,
         _test_results,
         _usage,
+        _projects_list,
+        _rulesets_public,
+        _rulesets_project,
+        _rulesets_in_rulebook,
+        _ruleset_versions,
+        _rulebooks_list,
+        _fields_list,
     ],
     ids=lambda f: f.__name__.lstrip("_"),
 )
 def test_server_text_cannot_drive_the_terminal(case, capsys, tmp_path) -> None:
     _assert_safe(case(capsys, tmp_path))
+
+
+def test_list_table_placeholder_is_not_printed_as_markup(capsys) -> None:
+    out = _listing(
+        "list_rulebooks",
+        [{"rulebook_id": "rb_1"}],
+        ["rulebooks", "list"],
+        "rulebooks_cmd",
+        rulebooks_cmd__resolve_cached_key=MagicMock(return_value="k"),
+    )
+    assert "—" in out
+    assert "[dim]" not in out

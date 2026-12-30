@@ -244,11 +244,15 @@ class Col:
 # column is dropped instead.
 _MIN_TEXT_WIDTH = 10
 
+# The placeholder for an absent value. A cell that needs styling must be a
+# ``Text``, because a plain string is always printed as it is.
+EMPTY_CELL = Text("—", style="dim")
+
 
 def identifier_table(
     title: str,
     columns: Sequence[Col],
-    rows: Sequence[Sequence[str]],
+    rows: Sequence[Sequence[Union[str, Text]]],
     *,
     row_styles: Optional[Sequence[Optional[str]]] = None,
 ) -> Table:
@@ -259,10 +263,11 @@ def identifier_table(
     caption names them), so identifiers stay whole on one line. If the terminal
     is narrower than the identifiers alone, they continue on the next line.
     """
-    # Cells may carry our own markup, so only control characters are escaped here.
-    rows = [[safe_text(cell) for cell in row] for row in rows]
+    # Cell strings come from the server: as ``Text`` they are never read as
+    # markup, and ``safe_text`` makes control characters visible.
+    rows = [[cell if isinstance(cell, Text) else Text(safe_text(cell)) for cell in row] for row in rows]
     widths = [
-        max(Text.from_markup(text or "").cell_len for text in [col.header, *(row[i] for row in rows)])
+        max([Text.from_markup(col.header).cell_len, *(row[i].cell_len for row in rows)])
         for i, col in enumerate(columns)
     ]
     shown = list(range(len(columns)))
