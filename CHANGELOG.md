@@ -17,6 +17,7 @@ Fixed:
 Maintenance:
 
 - Removed an unused pull request review workflow. The package is unchanged.
+- The test suite now passes in a shell that exports `FORCE_COLOR` or `TTY_COMPATIBLE`. The package is unchanged.
 
 ## 0.57.0 (2026-12-23)
 

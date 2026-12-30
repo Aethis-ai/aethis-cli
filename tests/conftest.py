@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
+
+# Either one makes Rich and Typer add style codes to captured output, inside the
+# phrases tests match. Cleared here, at import, because consoles are created when
+# ``aethis_cli`` is first imported, before any fixture or hook could run.
+for _name in ("FORCE_COLOR", "TTY_COMPATIBLE"):
+    os.environ.pop(_name, None)
 
 
 @pytest.fixture(autouse=True)
