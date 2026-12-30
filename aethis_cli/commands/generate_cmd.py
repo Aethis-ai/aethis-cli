@@ -1022,7 +1022,9 @@ def _safe_field_type(raw_type: Optional[str], enum_values: Optional[list]) -> st
     return t
 
 
-def validate_fields_list(fields: list, items_required_for: Optional[set] = None) -> list[str]:
+def validate_fields_list(
+    fields: list, items_required_for: Optional[set] = None, *, enum_members_required: bool = True
+) -> list[str]:
     """Return human-readable validation errors for a ``fields.yaml`` field list.
 
     Checks: every entry has a key, no duplicate keys, the ``type`` is one of
@@ -1039,6 +1041,10 @@ def validate_fields_list(fields: list, items_required_for: Optional[set] = None)
     section passes its own keys when validating its rulebook's file: the
     rulebook may hold collection rows whose items its release step fills in,
     and a section never sends a rulebook-only row.
+
+    ``enum_members_required=False`` drops the "an enum needs members" check,
+    for a rulebook's own vocabulary: a row there only locks a key to a sort,
+    and the members can live on the member ruleset.
     """
     errors: list[str] = []
     seen: set[str] = set()
@@ -1049,6 +1055,9 @@ def validate_fields_list(fields: list, items_required_for: Optional[set] = None)
         key = f.get("key")
         if not key:
             errors.append(f"Field #{i + 1} is missing a 'key'.")
+            continue
+        if isinstance(key, (list, dict)):
+            errors.append(f"Field #{i + 1} has a 'key' that is not text.")
             continue
         if key in seen:
             errors.append(f"Duplicate field key: {key!r}.")
@@ -1069,7 +1078,7 @@ def validate_fields_list(fields: list, items_required_for: Optional[set] = None)
             errors.append(
                 f"Field {key!r} declares value_space but is type {ftype!r} — only enum and collection fields may."
             )
-        if ftype == "enum" and not f.get("enum_values") and not f.get("value_space"):
+        if enum_members_required and ftype == "enum" and not f.get("enum_values") and not f.get("value_space"):
             errors.append(f"Field {key!r} is type 'enum' but declares no enum_values (or value_space).")
         for prop in _ENGINE_SHAPED_FIELD_KEYS:
             if prop in f and f[prop] is not None and not isinstance(f[prop], dict):

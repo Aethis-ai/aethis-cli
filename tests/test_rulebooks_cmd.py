@@ -12,6 +12,7 @@ import json
 import re
 from unittest.mock import MagicMock, patch
 
+import pytest
 from typer.testing import CliRunner
 
 
@@ -235,6 +236,88 @@ def test_set_fields_rejects_empty_list(tmp_path, monkeypatch):
         result = _runner_invoke(["rulebooks", "set-fields", "rb_x", "-f", str(fields_path)])
     assert result.exit_code != 0
     assert "non-empty" in _strip(result.output).lower()
+
+
+@pytest.mark.parametrize(
+    "entries, expected",
+    [
+        ([{"sort": "Int"}], "missing a 'key'"),
+        ([{"key": "a", "sort": "Int"}, {"key": "a", "sort": "Bool"}], "Duplicate field key: 'a'"),
+        ([{"key": "a", "sort": "Flavour"}], "invalid type 'Flavour'"),
+        ([{"key": [1], "sort": "Int"}], "'key' that is not text"),
+        ([{"key": {"a": 1}, "sort": "Int"}], "'key' that is not text"),
+        ([{"key": "a", "sort": "Enum", "enum_values": ["x"], "value_space": "s"}], "mutually exclusive"),
+        ([{"key": "a", "sort": "Enum", "enum_values": ["x"], "enum_labels": {"y": "Y"}}], "does not declare: y"),
+        ([{"key": "a", "sort": "String", "canonical_field": " "}], "empty canonical_field"),
+        (["a"], "not a mapping"),
+        ([{"key": "a[/x]", "sort": "Flavour"}], "'a[/x]' has invalid type"),
+    ],
+)
+def test_set_fields_refuses_an_invalid_file_before_posting(tmp_path, monkeypatch, entries, expected):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
+    fields_path = tmp_path / "fields.json"
+    fields_path.write_text(json.dumps(entries))
+    client = MagicMock()
+    with patch("aethis_cli.client.AethisClient", return_value=client):
+        result = _runner_invoke(["rulebooks", "set-fields", "rb_x", "-f", str(fields_path)])
+    assert result.exit_code == 1, result.output
+    assert expected in " ".join(_strip(result.output).split())
+    client.set_rulebook_fields.assert_not_called()
+
+
+def test_set_fields_allows_a_collection_row_without_items(tmp_path, monkeypatch):
+    """A rulebook names a collection whose item shape lives on a member ruleset."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
+    fields_path = tmp_path / "fields.json"
+    fields_path.write_text(json.dumps([{"key": "trips", "sort": "Collection"}]))
+    client = MagicMock()
+    client.set_rulebook_fields.return_value = {"fields": [{}], "field_lock_state": "unlocked"}
+    with patch("aethis_cli.client.AethisClient", return_value=client):
+        result = _runner_invoke(["rulebooks", "set-fields", "rb_x", "-f", str(fields_path)])
+    assert result.exit_code == 0, result.output
+    client.set_rulebook_fields.assert_called_once()
+
+
+# The field rows of the public example
+# ``spacecraft-crew-certification/rulebook.yaml`` (Aethis-ai/aethis-examples).
+# Its ``Enum`` rows declare no members: those live on the member ruleset.
+SPACECRAFT_ROWS = [
+    {"key": key, "sort": sort, "canonical_field": canonical}
+    for key, sort, canonical in (
+        ("space.crew.species", "Enum", "crew_member.species"),
+        ("space.crew.age", "Int", "crew_member.age"),
+        ("space.crew.flight_hours", "Int", "crew_member.flight_hours"),
+        ("space.crew.has_pilot_license", "Bool", "crew_member.has_pilot_license"),
+        ("space.crew.has_gaa_exam", "Bool", "crew_member.has_gaa_exam"),
+        ("space.crew.has_approved_provider_cert", "Bool", "crew_member.has_approved_provider_cert"),
+        ("space.medical.cert_valid", "Bool", "crew_member.medical_cert_valid"),
+        ("space.mission.type", "Enum", "mission.type"),
+        ("space.crew.has_radiation_cert", "Bool", "crew_member.has_radiation_cert"),
+        ("space.vessel.propulsion_type", "Enum", "vessel.propulsion_type"),
+        ("space.crew.has_towel", "Bool", "crew_member.has_towel"),
+    )
+]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [SPACECRAFT_ROWS, [{"key": "a", "sort": "Enum", "enum_values": []}]],
+    ids=["public-spacecraft-example", "empty-enum-values"],
+)
+def test_set_fields_allows_an_enum_row_without_members(tmp_path, monkeypatch, rows):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AETHIS_API_KEY", "ak_test")
+    fields_path = tmp_path / "fields.json"
+    fields_path.write_text(json.dumps({"fields": rows}))
+    client = MagicMock()
+    client.rulebook_field_spec_properties.return_value = {"canonical_field", "enum_labels"}
+    client.set_rulebook_fields.return_value = {"fields": rows, "field_lock_state": "unlocked"}
+    with patch("aethis_cli.client.AethisClient", return_value=client):
+        result = _runner_invoke(["rulebooks", "set-fields", "rb_x", "-f", str(fields_path)])
+    assert result.exit_code == 0, result.output
+    assert client.set_rulebook_fields.call_args[0][1] == rows
 
 
 # ---------------------------------------------------------------------------
