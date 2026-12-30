@@ -616,7 +616,7 @@ def _scan_source_files(project_dir: Path) -> SourceScan:
 def _printable_source(name: str) -> str:
     if len(name) > 120:  # keep both ends: the folder and the extension identify a file
         name = f"{name[:70]}…{name[-49:]}"
-    return escape(safe_text(f"sources/{name}"))
+    return markup_safe(f"sources/{name}")
 
 
 def _warn_skipped_sources(skipped: list[tuple[str, str]]) -> None:
@@ -653,9 +653,7 @@ def _report_hidden_on_server(client: AethisClient, pid: str, project_dir: Path) 
                 label += " or a visible file of the same name"
             read = source.get("included_in_generation", source.get("status") == "active")
             secret = any(_LOOKS_SECRET.search(name) for name in [filename, *names])
-            line = (
-                f"{label} ({escape(safe_text(source['source_id']))}): {'' if read else 'not '}read by rule generation"
-            )
+            line = f"{label} ({markup_safe(source['source_id'])}): {'' if read else 'not '}read by rule generation"
             found.append((not secret, not read, line))
         if not found:
             return

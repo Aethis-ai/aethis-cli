@@ -330,6 +330,45 @@ def _usage(capsys, tmp_path):
     )
 
 
+def test_two_values_cannot_combine_into_markup(capsys, tmp_path) -> None:
+    """Each half is inert alone; side by side they spell a Rich tag."""
+    from aethis_cli.commands.decide_cmd import _print_explanation, _print_trace
+
+    criterion = {"title": "t", "supporting_facts": [{"field": "[/", "value": "x]"}]}
+    _print_explanation({"groups": [{"group": "g", "criteria": [criterion]}]})
+    _print_trace({"requirements": {"[/": "x]"}})
+    out = _SGR.sub("", capsys.readouterr().out)
+    assert "[/ = x]" in out
+    assert "[/: x]" in out
+
+    cases = tmp_path / "cases.yaml"
+    cases.write_text("- name: n\n  field_values: {}\n  expected_outcome: eligible\n")
+    client = MagicMock()
+    client.add_rulebook_test_case.return_value = {
+        "tc_id": "[link=http://evil.example",
+        "name": "]click",
+        "expected_outcome": "eligible",
+    }
+    out = _invoke(
+        ["rulebooks", "tests", "add", "rb_1", "-f", str(cases)],
+        rulebooks_cmd__load_client_or_fallback=_loader(client),
+    )
+    assert "\x1b]8;" not in out
+    assert "[link=http://evil.example  ]click" in _SGR.sub("", out)
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["[", "[1]", "a[b]c", "[/x]", "\\[red]", "\\\\[/]", "[@click=x]", "plain"],
+)
+def test_markup_safe_renders_the_value_unchanged(value: str) -> None:
+    from rich.text import Text
+
+    from aethis_cli._terminal_safe import markup_safe
+
+    assert Text.from_markup(f"{markup_safe(value)}|").plain == f"{value}|"
+
+
 def test_list_tables_escape_control_characters(capsys) -> None:
     client = MagicMock()
     # No markup here: the shared list table lets cells carry markup of their own.
