@@ -7,6 +7,7 @@ from typing import Any, NamedTuple, Optional
 import typer
 from rich.markup import escape
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli._version import __version__
 from aethis_cli.auth_helpers import resolve_cached_key
 from aethis_cli.client import AethisClient
@@ -217,27 +218,27 @@ def _print_generation_section(project_id: str, target: _Target) -> None:
     ps = result.get("project_status", "unknown")
     color = {"ready": "green", "failed": "red", "generating": "yellow"}.get(ps, "white")
     console.print(f"\n[bold]Generation[/bold] — {project_id}")
-    console.print(f"  Project: [bold {color}]{ps}[/bold {color}]")
+    console.print(f"  Project: [bold {color}]{markup_safe(ps)}[/bold {color}]")
     if result.get("generation_contract_version") == 1:
-        console.print(f"  Telemetry: {result.get('telemetry_availability', 'unknown')}")
-        console.print(f"  Worker:  {result.get('worker_lifecycle', 'unknown')}")
-        console.print(f"  Retry:   {result.get('retry_readiness', 'unknown')}")
+        console.print(f"  Telemetry: {markup_safe(result.get('telemetry_availability', 'unknown'))}")
+        console.print(f"  Worker:  {markup_safe(result.get('worker_lifecycle', 'unknown'))}")
+        console.print(f"  Retry:   {markup_safe(result.get('retry_readiness', 'unknown'))}")
     else:
         console.print("  Worker:  [dim]lifecycle telemetry unavailable for this engine[/dim]")
     job = result.get("job")
     if job:
-        console.print(f"  Job:     {job.get('status')} ({job.get('progress_percent', 0)}%)")
+        console.print(f"  Job:     {markup_safe(job.get('status'))} ({markup_safe(job.get('progress_percent', 0))}%)")
         progress_detail = format_progress_detail(job)
         if progress_detail:
-            console.print(f"  Progress: {progress_detail}")
+            console.print(f"  Progress: {markup_safe(progress_detail)}")
         heartbeat = format_heartbeat(job)
         if heartbeat:
-            console.print(f"  Heartbeat: {heartbeat}")
+            console.print(f"  Heartbeat: {markup_safe(heartbeat)}")
         if job.get("error_message"):
-            console.print(f"  Error:   [red]{job['error_message']}[/red]")
+            console.print(f"  Error:   [red]{markup_safe(job['error_message'])}[/red]")
     bid = result.get("latest_ruleset_id")
     if bid:
-        console.print(f"  Ruleset:  {bid}")
+        console.print(f"  Ruleset:  {markup_safe(bid)}")
     render_source_safeguards(result)
 
 

@@ -9,6 +9,7 @@ import httpx
 import typer
 from rich.markup import escape
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.auth import authenticate_with_clerk
 from aethis_cli.commands.login_cmd import save_api_key
 from aethis_cli.config import active_profile_name, check_save_target, resolve_credential_base_url
@@ -190,7 +191,9 @@ def generate(
         raise typer.Exit(code=1) from None
 
     if resp.status_code != 201:
-        console.print(f"[red]Key creation failed (HTTP {resp.status_code}): {_format_api_error(resp)}[/red]")
+        console.print(
+            f"[red]Key creation failed (HTTP {resp.status_code}): {markup_safe(_format_api_error(resp))}[/red]"
+        )
         raise typer.Exit(code=1)
 
     data = resp.json()
@@ -201,10 +204,10 @@ def generate(
 
     console.print()
     success("API key created:")
-    console.print(f"  Key ID:   {data.get('key_id', 'unknown')}")
-    console.print(f"  Name:     {data.get('name', name)}")
-    console.print(f"  Scopes:   {', '.join(data.get('scopes', scopes))}")
-    console.print(f"  Tier:     {data.get('rate_limit_tier', tier)}")
+    console.print(f"  Key ID:   {markup_safe(data.get('key_id', 'unknown'))}")
+    console.print(f"  Name:     {markup_safe(data.get('name', name))}")
+    console.print(f"  Scopes:   {markup_safe(', '.join(data.get('scopes', scopes)))}")
+    console.print(f"  Tier:     {markup_safe(data.get('rate_limit_tier', tier))}")
     console.print()
     console.print("[bold yellow]Full key (shown once only):[/bold yellow]")
     console.print(f"  {full_key}")
@@ -237,7 +240,9 @@ def keys(
         raise typer.Exit(code=1) from None
 
     if resp.status_code != 200:
-        console.print(f"[red]Failed to list keys (HTTP {resp.status_code}): {_format_api_error(resp)}[/red]")
+        console.print(
+            f"[red]Failed to list keys (HTTP {resp.status_code}): {markup_safe(_format_api_error(resp))}[/red]"
+        )
         raise typer.Exit(code=1)
 
     data = resp.json()
@@ -260,11 +265,11 @@ def keys(
         table.add_column("Revoked")
         for key in data:
             table.add_row(
-                key.get("key_id", ""),
-                key.get("name", ""),
-                ", ".join(key.get("scopes", [])),
-                key.get("rate_limit_tier", ""),
-                key.get("created_at", "")[:10] if key.get("created_at") else "",
+                markup_safe(key.get("key_id", "")),
+                markup_safe(key.get("name", "")),
+                markup_safe(", ".join(key.get("scopes", []))),
+                markup_safe(key.get("rate_limit_tier", "")),
+                markup_safe(key.get("created_at", "")[:10] if key.get("created_at") else ""),
                 "yes" if key.get("revoked") else "",
             )
         return table
@@ -302,5 +307,5 @@ def revoke(
         console.print(f"[red]Key {key_id} not found.[/red]")
         raise typer.Exit(code=1)
     else:
-        console.print(f"[red]Revoke failed (HTTP {resp.status_code}): {_format_api_error(resp)}[/red]")
+        console.print(f"[red]Revoke failed (HTTP {resp.status_code}): {markup_safe(_format_api_error(resp))}[/red]")
         raise typer.Exit(code=1)

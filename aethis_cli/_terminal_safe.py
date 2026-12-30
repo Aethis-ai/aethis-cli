@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from rich.markup import escape
+
 # Bidirectional embeddings, overrides, isolates and marks (they reorder how the
 # surrounding text is displayed), plus the Unicode line and paragraph
 # separators U+2028/U+2029 (some terminals and viewers break the line on them).
@@ -51,3 +53,8 @@ def safe_text(value: Any) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+def markup_safe(value: Any) -> str:
+    """``safe_text`` for a value going into a Rich markup string or table cell."""
+    return escape(safe_text(value))

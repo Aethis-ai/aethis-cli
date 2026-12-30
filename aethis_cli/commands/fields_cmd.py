@@ -15,6 +15,7 @@ from typing import Optional
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.commands.generate_cmd import (
     _load_yaml_file,
     _parse_fields_yaml,
@@ -188,10 +189,10 @@ def discover() -> None:
     if score is not None:
         console.print(f"Completeness: {score:.0%}")
     for gap in result.get("critical_gaps", []) or []:
-        console.print(f"  [yellow]gap:[/yellow] {gap}")
+        console.print(f"  [yellow]gap:[/yellow] {markup_safe(gap)}")
     recommendation = result.get("recommendation")
     if recommendation:
-        console.print(f"[dim]{recommendation}[/dim]")
+        console.print(f"[dim]{markup_safe(recommendation)}[/dim]")
     console.print(f"[dim]Wrote {fields_path}[/dim]")
     _report_hidden_on_server(client, pid, cfg.config_path)
 

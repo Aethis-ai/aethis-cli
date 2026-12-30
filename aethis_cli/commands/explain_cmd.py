@@ -8,6 +8,7 @@ import typer
 from rich.table import Table
 
 from aethis_cli import contract
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.commands._id_utils import require_ruleset_id
 from aethis_cli.config import load_client_or_anon, recorded_ruleset_id
 from aethis_cli.decision_view import print_identity, print_sources
@@ -85,9 +86,9 @@ def explain(
         for c in criteria:
             refs = c.get("source_references") or []
             table.add_row(
-                c.get("group", "") or "",
-                c.get("title", "") or "",
-                c.get("rule_text", "") or "",
+                markup_safe(c.get("group")),
+                markup_safe(c.get("title")),
+                markup_safe(c.get("rule_text")),
                 str(len(refs)) if refs else "-",
             )
         return table

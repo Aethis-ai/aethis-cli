@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import typer
 from rich.table import Table
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.auth_helpers import is_anonymous_active, resolve_cached_key
 from aethis_cli.client import AethisClient
 from aethis_cli.config import project_credential_server
@@ -57,7 +58,7 @@ def usage() -> None:
         emit(data)
         return
 
-    console.print(f"[bold]Tier:[/bold] {data.get('tier')}")
+    console.print(f"[bold]Tier:[/bold] {markup_safe(data.get('tier'))}")
     table = Table(title="Rate-limit budget (rolling 24h)")
     table.add_column("Class", style="bold")
     table.add_column("Used", justify="right")
@@ -68,10 +69,10 @@ def usage() -> None:
         rem = c.get("remaining", 0)
         rem_style = "green" if rem > 0 else "red"
         table.add_row(
-            str(c.get("class", "")),
-            str(c.get("used", 0)),
-            str(c.get("limit", 0)),
-            f"[{rem_style}]{rem}[/{rem_style}]",
+            markup_safe(c.get("class", "")),
+            markup_safe(c.get("used", 0)),
+            markup_safe(c.get("limit", 0)),
+            f"[{rem_style}]{markup_safe(rem)}[/{rem_style}]",
             _fmt_reset(c.get("reset")),
         )
     console.print(table)
