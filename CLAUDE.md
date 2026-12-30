@@ -37,6 +37,7 @@ Decision group (no key needed against public rulesets):
 Project / authoring group (requires `projects:write`):
 
 - `aethis init` (or `aethis init <name>`) — first-run wizard: prompts for a name, runs `aethis login` if not authed, scaffolds `.aethis/` + `aethis.yaml`. As of v0.7.0 this runs auth *before* any filesystem writes so a Ctrl-C during the browser flow doesn't leave a half-scaffolded project.
+- `aethis watch` — resume watching a generation job after a poll timeout; starts nothing
 - `aethis sections discover --file <path>` — phase 1
 - `aethis fields discover --section <id>` / `aethis fields set` — phase 2
 - `aethis generate --poll` + `aethis test` + `aethis refine --hint ...` — phase 3 TDD loop

@@ -8,8 +8,13 @@ Security:
 - The `list` tables for projects, rulesets and rulebooks, the ruleset version table and `aethis fields` now print server-supplied values as they are, including the ids in their titles and the version history heading. Before, a `[link=...]` tag in a name became a live link and a stray `[/x]` tag crashed the command.
 - Text returned by the server (error messages and hints, decision and explanation output, source citations, review and discovery results, names and test results) is now printed with terminal control characters and bidirectional overrides shown as visible escapes such as `\x1b`, and square brackets in it are no longer read as styling or links. A newline inside such a value becomes a space, except in `aethis review --coach` prose, where each line now starts with `│`. `--json` output is not changed.
 
+Added:
+
+- `aethis watch` resumes watching a generation job, for example after a poll timeout. It starts nothing, and finishes as the run that started the job would have: it records the ruleset in `.aethis/state.json` and publishes it, unless that run used `--no-publish`. A job this directory has no record of starting (including one started by an earlier version) is left unpublished unless you pass `--publish`. A job other than the recorded one is refused unless you name it with `--job-id`.
+
 Changed:
 
+- `aethis publish` now records the ruleset it published in `.aethis/state.json`, when it belongs to the directory's own project.
 - `aethis generate` and `aethis refine` now watch a job for 1800 seconds by default, up from 600, which ordinary runs could exceed.
 - When that time runs out they exit with code `5` instead of `1`, so a script can tell "stopped watching" from "generation failed". The message gives the job's last reported status and the commands to check it and, unless `--no-publish` was set, to publish the result.
 

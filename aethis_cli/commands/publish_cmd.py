@@ -8,7 +8,14 @@ from typing import Optional
 import typer
 
 from aethis_cli._terminal_safe import markup_safe
-from aethis_cli.config import load_project_config, make_authed_client, resolve_api_key
+from aethis_cli.config import (
+    ProjectConfig,
+    load_project_config,
+    make_authed_client,
+    read_state,
+    resolve_api_key,
+    write_state,
+)
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success, warn
 from aethis_cli.source_safeguards import render_source_safeguards
@@ -106,6 +113,19 @@ def _verify_citations_landed(client, ruleset_id: Optional[str], sent_keys: set) 
             "its criteria (source_refs). Check the keys match, and that generation produced "
             "criteria carrying them.[/dim]"
         )
+
+
+def _record_published(cfg: ProjectConfig, pid: str, ruleset_id: Optional[str]) -> None:
+    """Make the published ruleset the one later commands default to.
+
+    Only for this directory's own project. The response does not say which
+    generation job produced the ruleset, so ``ruleset_job_id`` is dropped unless
+    the recorded ruleset is already this one.
+    """
+    if not ruleset_id or cfg.project_id not in (None, pid):
+        return
+    if read_state(cfg.config_path).get("ruleset_id") != ruleset_id:
+        write_state(cfg.config_path, {"ruleset_id": ruleset_id, "ruleset_job_id": None})
 
 
 def publish(
@@ -290,6 +310,7 @@ def publish(
     if result.get("slug"):
         msg += f" — slug: {result['slug']}"
     success(markup_safe(msg))
+    _record_published(cfg, pid, result.get("ruleset_id"))
     _verify_citations_landed(client, result.get("ruleset_id"), set(wire_targets))
     if result.get("state") == "testing" and result.get("rulebook_id"):
         # Rulebook-mode publish: surface the next step explicitly so
