@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -45,6 +46,7 @@ EXIT_POLL_TIMEOUT = 5
 POLL_TIMEOUT_HELP = (
     f"Seconds to watch the job when polling. It keeps running on the server afterwards; exit code {EXIT_POLL_TIMEOUT}."
 )
+NO_PROGRESS_HELP = "Do not draw the progress animation while polling. It is already off when output is not a terminal."
 
 
 class AcceptanceContractError(ValueError):
@@ -1615,6 +1617,7 @@ def generate(
         "--acceptance-contract",
         help="Versioned JSON acceptance contract to atomically replace project tests",
     ),
+    no_progress: bool = typer.Option(False, "--no-progress", help=NO_PROGRESS_HELP),
 ) -> None:
     """Upload sources + guidance, trigger ruleset generation, and poll until done."""
     _run_generate(
@@ -1627,6 +1630,7 @@ def generate(
         model=model,
         acceptance_contract=acceptance_contract,
         thinking=thinking,
+        no_progress=no_progress,
     )
 
 
@@ -1642,6 +1646,7 @@ def _run_generate(
     model: Optional[str] = None,
     acceptance_contract: Optional[Path] = None,
     thinking: Optional[str] = None,
+    no_progress: bool = False,
 ) -> None:
     """Shared machinery for ``aethis generate`` and ``aethis refine``.
 
@@ -1851,6 +1856,7 @@ def _run_generate(
             shown_thinking_warnings=shown_thinking_warnings,
             expected_bundle_digest=bundle_digest,
             job_id=job["job_id"],
+            no_progress=no_progress,
         )
 
         # Surface how the produced field vocabulary compares to what was pinned,
@@ -2442,6 +2448,7 @@ def _poll_until_done(
     shown_thinking_warnings: Optional[set[tuple[str, str]]] = None,
     expected_bundle_digest: Optional[str] = None,
     job_id: Optional[str] = None,
+    no_progress: bool = False,
 ) -> GenerationOutcome:
     """Poll a generation to completion and report how it ended.
 
@@ -2463,6 +2470,9 @@ def _poll_until_done(
         TextColumn("[progress.description]{task.description}"),
         BarColumn(),
         console=console,
+        # Ask stdout itself: FORCE_COLOR makes rich treat a pipe or a file as a
+        # terminal, and every redraw would then be written into it.
+        disable=no_progress or not sys.stdout.isatty(),
     ) as progress:
         task = progress.add_task("Generating ruleset...", total=100)
         blips = 0

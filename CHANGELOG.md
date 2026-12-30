@@ -9,6 +9,7 @@ Changed:
 
 Fixed:
 
+- `aethis generate` and `aethis refine` no longer draw the progress animation when stdout is not a terminal, even if `FORCE_COLOR` is set, so logs hold the outcome and not thousands of redraws. A new `--no-progress` flag turns it off at a terminal too, including a pseudo-terminal opened by a script or CI runner.
 - `decide`, `explain`, `fields`, `fields pull` and `status` now warn (on stderr) when the ruleset recorded in `.aethis/state.json` was not produced by the latest generation job recorded there, for example after `generate --no-poll` or an interrupted or failed run. State written by earlier versions does not record which job produced the ruleset, so it is not checked.
 - The record of uploaded source files now belongs to one project. `aethis generate --project-id <another project>` (and `fields discover`) from the same directory used to treat the files as already uploaded and send none.
 - `aethis update` no longer prints `✓ Updated` when the upgrade command exits successfully but the installed version has not moved, for example when `uv tool` installed an exact version pin. It now reads the installed version afterwards. If that is unchanged or unreadable it exits with code 1, and for `uv` and `pipx` installs that did not move it shows how to reinstall. The success line names the version actually installed.

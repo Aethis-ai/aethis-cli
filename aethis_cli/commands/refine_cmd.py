@@ -8,7 +8,12 @@ from pathlib import Path
 
 import typer
 
-from aethis_cli.commands.generate_cmd import DEFAULT_POLL_TIMEOUT, POLL_TIMEOUT_HELP, _run_generate
+from aethis_cli.commands.generate_cmd import (
+    DEFAULT_POLL_TIMEOUT,
+    NO_PROGRESS_HELP,
+    POLL_TIMEOUT_HELP,
+    _run_generate,
+)
 
 
 def refine(
@@ -32,6 +37,7 @@ def refine(
         "--acceptance-contract",
         help="Versioned JSON acceptance contract to atomically replace project tests",
     ),
+    no_progress: bool = typer.Option(False, "--no-progress", help=NO_PROGRESS_HELP),
 ) -> None:
     """Refine the active ruleset: add an optional --hint, then make the minimal
     edit to fix failing test cases (seeded from the section's active ruleset)
@@ -48,4 +54,5 @@ def refine(
         model=model,
         acceptance_contract=acceptance_contract,
         thinking=thinking,
+        no_progress=no_progress,
     )
