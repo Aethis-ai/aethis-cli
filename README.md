@@ -201,6 +201,7 @@ The same contract and the same exit codes apply to
 | `aethis init` | Initialise a new project in the current directory |
 | `aethis generate [--poll]` | Upload sources + guidance, trigger generation. A successful `--poll` run publishes the ruleset, making it active |
 | `aethis generate --no-publish` | The same run, leaving the ruleset an unpublished draft — for workflows where activation is separately gated |
+| `aethis refine --no-publish` | Refine, leaving the result an unpublished draft. Without it, a successful refine publishes and activates the ruleset |
 | `aethis generate --no-progress` | The same run without the progress animation (also accepted by `aethis refine`). The animation is already off when stdout is not a terminal |
 | `aethis watch [-p <project_id>]` | Resume watching a generation job, for example after a poll timeout, and record its ruleset. Starts and publishes nothing |
 | `aethis status [-p <project_id>]` | Check generation progress, telemetry availability, server-authoritative worker lifecycle, and retry readiness |
