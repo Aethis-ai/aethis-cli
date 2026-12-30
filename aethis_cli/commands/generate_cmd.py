@@ -9,11 +9,10 @@ import math
 import re
 import sys
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from functools import partial
 from typing import Any, NamedTuple, Optional
 
 import httpx
@@ -1834,7 +1833,7 @@ def _run_generate(
             {
                 "project_id": pid,
                 "job_id": job["job_id"],
-                "run": _run_record(job["job_id"], not no_publish, bundle_digest),
+                "run": _run_record(job["job_id"], bundle_digest),
             },
         )
         info(f"Generation queued (job={markup_safe(job['job_id'])})")
@@ -1920,40 +1919,13 @@ def _run_generate(
         raise typer.Exit(code=1)
 
 
-def _run_record(job_id: str, publish: bool, bundle_digest: Optional[str]) -> dict[str, Any]:
-    """What ``aethis watch`` needs to finish a run the way it was started.
+def _run_record(job_id: str, bundle_digest: Optional[str]) -> dict[str, Any]:
+    """What ``aethis watch`` needs to check a run's build.
 
     Carries its own ``job_id``: an earlier CLI rewrites the top-level one and
     leaves this behind, and it must not then be applied to that newer job.
     """
-    return {"job_id": job_id, "publish": publish, "bundle_contract_digest": bundle_digest}
-
-
-def _why_not_publish(
-    client: AethisClient, pid: str, project_dir: Path, ruleset_id: Optional[str], status_payload: dict
-) -> Optional[str]:
-    """Why ``watch`` must leave this ruleset alone, or ``None`` to publish it.
-
-    A publish activates the project's latest ruleset, so repeating one can undo
-    what the user has done since. Publish only a ruleset the engine still calls
-    a draft: it may have been published from another checkout.
-    """
-    if not ruleset_id:
-        return "the job has not named its ruleset"
-    if read_state(project_dir).get("published_ruleset_id") == ruleset_id:
-        return "it is already published"
-    latest = status_payload.get("latest_ruleset_id")
-    if latest and latest != ruleset_id:
-        return f"the project's latest ruleset is now {latest}"
-    unchecked = "could not check whether it is already published"
-    try:
-        rows = client.list_rulesets(pid)
-    except (AethisAPIError, httpx.HTTPError):
-        return unchecked
-    status = next((row.get("status") for row in rows if row.get("ruleset_id") == ruleset_id), None)
-    if status == "draft":
-        return None
-    return f"it is already published (status: {status})" if status else unchecked
+    return {"job_id": job_id, "bundle_contract_digest": bundle_digest}
 
 
 def watch(
@@ -1964,19 +1936,13 @@ def watch(
         help="Watch this job even though .aethis/state.json records a different one.",
     ),
     timeout: int = typer.Option(DEFAULT_POLL_TIMEOUT, "--timeout", "-t", help=POLL_TIMEOUT_HELP),
-    publish: Optional[bool] = typer.Option(
-        None,
-        "--publish/--no-publish",
-        help="Publish on success. Defaults to what the run was started with.",
-    ),
     no_progress: bool = typer.Option(False, "--no-progress", help=NO_PROGRESS_HELP),
 ) -> None:
     """Resume watching a generation job, for example after a poll timeout.
 
-    Starts nothing. Waits for the job and finishes as 'aethis generate --poll'
-    would: records the ruleset in .aethis/state.json and publishes it. A job
-    this directory has no record of starting is left unpublished unless you
-    pass --publish. It never publishes a ruleset that was already published.
+    Starts nothing and publishes nothing. Waits for the job, records its
+    ruleset in .aethis/state.json and tells you how to publish it: a ruleset
+    published into a rulebook elsewhere cannot be told from an unpublished one.
     """
     try:
         cfg = load_project_config()
@@ -2021,17 +1987,8 @@ def watch(
         raise typer.Exit(code=1)
 
     run = state.get("run") or {}
-    if run.get("job_id") != observed:
-        run = {}
-    should_publish = run.get("publish", False) if publish is None else publish
-    digest = run.get("bundle_contract_digest")
-    write_state(
-        project_dir,
-        {"project_id": pid, "job_id": observed, "run": _run_record(observed, should_publish, digest)},
-    )
-    if publish is None and not run:
-        info("This directory has no record of how that job was started, so it will not be published.")
-        info("Pass --publish to publish it on success.")
+    digest = run.get("bundle_contract_digest") if run.get("job_id") == observed else None
+    write_state(project_dir, {"project_id": pid, "job_id": observed})
 
     outcome: Optional[GenerationOutcome] = None
     try:
@@ -2040,11 +1997,11 @@ def watch(
             pid,
             project_dir,
             timeout,
-            no_publish=not should_publish,
+            no_publish=True,
             expected_bundle_digest=digest,
             job_id=observed,
             no_progress=no_progress,
-            withhold_publish=partial(_why_not_publish, client, pid, project_dir),
+            publish_command=f"aethis publish -p {pid}",
         )
         _report_field_diff(client, outcome.ruleset_id, project_dir, value_spaces_resolved=outcome.value_spaces_resolved)
     except AethisAPIError as e:
@@ -2607,7 +2564,7 @@ def _poll_until_done(
     expected_bundle_digest: Optional[str] = None,
     job_id: Optional[str] = None,
     no_progress: bool = False,
-    withhold_publish: Optional[Callable[[Optional[str], dict], Optional[str]]] = None,
+    publish_command: Optional[str] = None,
 ) -> GenerationOutcome:
     """Poll a generation to completion and report how it ended.
 
@@ -2623,8 +2580,8 @@ def _poll_until_done(
     where the publish happens, and a caller that published afterwards would
     reintroduce the activation the flag exists to prevent.
 
-    ``withhold_publish`` is asked just before that publish, with the ruleset id
-    and latest status payload; a returned reason means do not publish.
+    ``publish_command`` also means no publish: it is the command to print
+    instead, for a caller that leaves activation to the user.
     """
     deadline = time.monotonic() + timeout
     with Progress(
@@ -2736,6 +2693,16 @@ def _poll_until_done(
                     # the one ending that reads like it worked.
                     _invalidate_stale_pointer(project_dir, "no-id")
                 console.print()
+                if publish_command:
+                    shown = f": {markup_safe(ruleset_id)}" if ruleset_id else " generated"
+                    success(f"Done! Ruleset{shown} — not published.")
+                    console.print(f"  To activate it:   {markup_safe(publish_command)}", soft_wrap=True)
+                    console.print(
+                        "[dim]If it was already published into a rulebook, use "
+                        "'aethis rulesets promote-to-live' instead.[/dim]"
+                    )
+                    render_source_safeguards(terminal)
+                    return GenerationOutcome("success", ruleset_id, job.get("value_spaces_resolved"))
                 if no_publish:
                     # Publishing ACTIVATES the ruleset, which is the wrong
                     # ending for authoring that must leave a draft behind. Say
@@ -2754,21 +2721,10 @@ def _poll_until_done(
                         )
                     render_source_safeguards(terminal)
                     return GenerationOutcome("success", ruleset_id, job.get("value_spaces_resolved"))
-                reason = withhold_publish(ruleset_id, terminal) if withhold_publish else None
-                if reason:
-                    shown = f" Ruleset: {markup_safe(ruleset_id)}" if ruleset_id else ""
-                    success(f"Done!{shown} — not publishing: {markup_safe(reason)}.")
-                    render_source_safeguards(terminal)
-                    return GenerationOutcome("success", ruleset_id, job.get("value_spaces_resolved"))
                 # Auto-publish so the ruleset is immediately usable
                 published = None
                 try:
                     published = client.publish(pid)
-                    published_id = published.get("ruleset_id") if isinstance(published, dict) else None
-                    if not isinstance(published_id, str):
-                        published_id = ruleset_id
-                    if published_id:
-                        write_state(project_dir, {"published_ruleset_id": published_id})
                     if ruleset_id:
                         success(f"Done! Ruleset published: {markup_safe(ruleset_id)}")
                     else:

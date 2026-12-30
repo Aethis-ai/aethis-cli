@@ -120,15 +120,12 @@ def _record_published(cfg: ProjectConfig, pid: str, ruleset_id: Optional[str]) -
 
     Only for this directory's own project. The response does not say which
     generation job produced the ruleset, so ``ruleset_job_id`` is dropped unless
-    the recorded ruleset is already this one. ``published_ruleset_id`` stops
-    ``aethis watch`` publishing it a second time.
+    the recorded ruleset is already this one.
     """
     if not ruleset_id or cfg.project_id != pid:
         return
-    record: dict = {"published_ruleset_id": ruleset_id}
     if read_state(cfg.config_path).get("ruleset_id") != ruleset_id:
-        record.update(ruleset_id=ruleset_id, ruleset_job_id=None)
-    write_state(cfg.config_path, record)
+        write_state(cfg.config_path, {"ruleset_id": ruleset_id, "ruleset_job_id": None})
 
 
 def publish(
