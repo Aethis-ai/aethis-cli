@@ -299,7 +299,7 @@ Project guidance lives in `guidance/hints.yaml` and is uploaded by `aethis gener
 |---------|-------------|
 | `aethis projects list` | List your projects |
 | `aethis projects show <project_id>` | Show project details |
-| `aethis projects archive <project_id>` | Archive a project |
+| `aethis projects archive <project_id>` | Archive a project (its rulesets are not archived) |
 | `aethis rulesets list` | List published rulesets |
 | `aethis rulesets archive <ruleset_id>` | Archive a ruleset |
 

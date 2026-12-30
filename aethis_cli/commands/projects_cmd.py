@@ -106,7 +106,10 @@ def archive_project(
     project_id: str = typer.Argument(..., help="Project ID (proj_...)"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation"),
 ) -> None:
-    """Archive a project (soft-delete, preserves all data)."""
+    """Archive a project (soft-delete, preserves all data).
+
+    Its rulesets are not archived. Archive each one with `aethis rulesets archive`.
+    """
     confirm_or_abort(f"Archive project {project_id}? This cannot be undone", assume_yes=yes)
 
     _cfg, client = load_client_or_fallback()
@@ -119,3 +122,10 @@ def archive_project(
 
     previous = markup_safe(result.get("previous_status", "unknown"))
     success(f"Project {markup_safe(project_id)} archived (was: {previous})")
+    console.print(
+        "  Its rulesets were not archived. To list them:\n"
+        f"    aethis rulesets list -p {markup_safe(project_id)}\n"
+        "  The list covers the project's section, so it may include other projects' rulesets.\n"
+        "  Check each one, then: aethis rulesets archive <ruleset_id>",
+        soft_wrap=True,
+    )
