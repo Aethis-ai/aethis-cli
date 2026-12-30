@@ -684,7 +684,7 @@ def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[s
         result = client.create_project(cfg.project, cfg.project, "")
         pid = result["project_id"]
         # Reset the uploaded-sources ledger — a fresh project has none.
-        write_state(cfg.config_path, {"project_id": pid, "uploaded_sources": {}})
+        write_state(cfg.config_path, {"project_id": pid, "uploaded_sources": {}, "uploaded_sources_project": pid})
         info(f"Created project {pid}")
     return pid
 
@@ -702,7 +702,15 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
     if not files:
         return UploadSummary(new=0, reused=0)
     root = (project_dir / "sources").resolve()
-    ledger = dict(read_state(project_dir).get("uploaded_sources") or {})
+    state = read_state(project_dir)
+    # The ledger describes one project's uploads. Older state files do not name
+    # it, so fall back to the recorded project.
+    owner = state.get("uploaded_sources_project") or state.get("project_id")
+    ledger = dict(state.get("uploaded_sources") or {})
+    if owner not in (None, pid):
+        # Keep hidden paths: the hidden-file notice needs them to name files the
+        # other project still holds. The scan never picks them up.
+        ledger = {name: mtime for name, mtime in ledger.items() if _hidden(Path(name))}
     to_upload = []
     for f in files:
         rel = str(f.resolve().relative_to(root))
@@ -784,7 +792,7 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
         counts = _upload_counts(response)
         summary = UploadSummary(new=summary.new + counts.new, reused=summary.reused + counts.reused)
 
-    write_state(project_dir, {"uploaded_sources": ledger})
+    write_state(project_dir, {"uploaded_sources": ledger, "uploaded_sources_project": pid})
     info(f"Sources: {summary.new} new, {summary.reused} reused")
     return summary
 
@@ -1833,6 +1841,7 @@ def _run_generate(
             no_publish=no_publish,
             shown_thinking_warnings=shown_thinking_warnings,
             expected_bundle_digest=bundle_digest,
+            job_id=job["job_id"],
         )
 
         # Surface how the produced field vocabulary compares to what was pinned,
@@ -2423,6 +2432,7 @@ def _poll_until_done(
     no_publish: bool = False,
     shown_thinking_warnings: Optional[set[tuple[str, str]]] = None,
     expected_bundle_digest: Optional[str] = None,
+    job_id: Optional[str] = None,
 ) -> GenerationOutcome:
     """Poll a generation to completion and report how it ended.
 
@@ -2533,7 +2543,7 @@ def _poll_until_done(
                 # Only record a real id — never clobber a prior good one with None
                 # if the engine was slow to surface it.
                 if ruleset_id:
-                    write_state(project_dir, {"ruleset_id": ruleset_id})
+                    write_state(project_dir, {"ruleset_id": ruleset_id, "ruleset_job_id": job_id})
                 else:
                     # A success that never surfaced an id leaves the pointer
                     # naming an earlier generation — the same silent shape the
