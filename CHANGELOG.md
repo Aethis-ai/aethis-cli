@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Changed:
+
+- `aethis generate` and `aethis refine` now watch a job for 1800 seconds by default, up from 600, which ordinary runs could exceed.
+- When that time runs out they exit with code `5` instead of `1`, so a script can tell "stopped watching" from "generation failed". The message gives the job's last reported status and the commands to check it and, unless `--no-publish` was set, to publish the result.
+
 Fixed:
 
 - `decide`, `explain`, `fields`, `fields pull` and `status` now warn (on stderr) when the ruleset recorded in `.aethis/state.json` was not produced by the latest generation job recorded there, for example after `generate --no-poll` or an interrupted or failed run. State written by earlier versions does not record which job produced the ruleset, so it is not checked.

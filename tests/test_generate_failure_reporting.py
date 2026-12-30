@@ -253,7 +253,7 @@ def test_a_timeout_keeps_the_recorded_id_but_names_it_as_stale(tmp_path, monkeyp
     with pytest.raises(typer.Exit) as exc:
         _run(timeout=0)
 
-    assert exc.value.exit_code == 1
+    assert exc.value.exit_code == 5, "a poll that stopped watching is not reported as a failed job (#128)"
     assert read_state(tmp_path).get("ruleset_id") == "rs_from_an_earlier_run", (
         "the job may still be running; the last known good id is not invalidated by a client-side timeout"
     )
