@@ -47,6 +47,11 @@ fields:
   #   question: "What is your date of birth?"
   #   hints:
   #     - "Why we ask: age determines which route applies."
+  # - key: applicant.residence_status
+  #   type: enum
+  #   enum_values: [citizen, settled, other]
+  #   label: "Residence status"
+  #   question: "What is your residence status?"
 """
 
 SCENARIOS_YAML_TEMPLATE = """\
@@ -56,8 +61,12 @@ tests:
   #   expect: {outcome: eligible}
 """
 
+# Commit state.json: it holds the project and ruleset ids later commands default
+# to. `.aethis/*` rather than `.aethis/`, because git cannot re-include a file
+# inside an ignored directory.
 GITIGNORE = """\
-.aethis/
+.aethis/*
+!.aethis/state.json
 """
 
 _NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")

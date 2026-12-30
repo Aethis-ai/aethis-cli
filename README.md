@@ -415,6 +415,9 @@ my-rules/
     state.json           # tracked IDs (project, ruleset, job); written by the CLI
 ```
 
+Commit `.aethis/state.json` so that a clone or CI run knows which ruleset to use.
+The scaffolded `.gitignore` keeps it and ignores everything else in `.aethis/`.
+
 ### What is uploaded from sources/
 
 `aethis generate`, `aethis refine` and `aethis fields discover` upload the files in
