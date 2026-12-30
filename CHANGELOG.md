@@ -14,6 +14,7 @@ Added:
 
 Changed:
 
+- `aethis projects archive` now says that the project's rulesets were not archived, and how to list and archive them.
 - `aethis publish` now records the ruleset it published in `.aethis/state.json`, when it belongs to the directory's own project.
 - `aethis generate` and `aethis refine` now watch a job for 1800 seconds by default, up from 600, which ordinary runs could exceed.
 - When that time runs out they exit with code `5` instead of `1`, so a script can tell "stopped watching" from "generation failed". The message gives the job's last reported status and the commands to check it and, unless `--no-publish` was set, to publish the result.
