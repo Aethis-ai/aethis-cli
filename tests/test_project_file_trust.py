@@ -211,6 +211,7 @@ class TestHostileBaseUrl:
             ["publish"],
             ["test"],
             ["generate"],
+            ["watch", "--project-id", "proj_1"],
         ],
     )
     def test_refused_before_any_request(self, net, args):

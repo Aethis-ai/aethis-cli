@@ -213,8 +213,9 @@ If polling times out, `aethis watch` picks the run up again: it records the
 ruleset in `.aethis/state.json` and publishes it, unless the run was started with
 `--no-publish`. A job that this directory has no record of starting is left
 unpublished unless you pass `--publish`, and a job other than the recorded one is
-refused unless you name it with `--job-id`. `aethis publish` also records the
-ruleset it published.
+refused unless you name it with `--job-id`. `watch` never publishes a ruleset
+that was already published, and it refuses a `--project-id` other than the
+directory's own project. `aethis publish` also records the ruleset it published.
 
 You can also inspect the server-side run with `aethis status`. An old
 heartbeat is monitoring evidence, not proof that the worker died, and never

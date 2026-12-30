@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -18,10 +19,11 @@ def _job(status, job_id="job_1", **extra):
     return {"job": {"job_id": job_id, "status": status, **extra}}
 
 
-def _watch(tmp_path, monkeypatch, payload, *args, state=None):
+def _watch(tmp_path, monkeypatch, payload, *args, state=None, status="draft"):
     _project(tmp_path)
     client = _engine(payload)
     client.publish.return_value = {"ruleset_id": "rs:new"}
+    client.list_rulesets.return_value = [{"ruleset_id": "rs:new", "status": status}]
     _wire(monkeypatch, tmp_path, client)
     _clock(monkeypatch)
     write_state(tmp_path, {"project_id": "proj_abc", "job_id": "job_1", "ruleset_id": "rs:old", **(state or {})})
@@ -103,6 +105,74 @@ def test_generate_records_how_its_run_should_finish(tmp_path, monkeypatch, no_pu
     }
 
 
+def _done(**extra):
+    return {**_job("success", result_ruleset_id="rs:new"), **extra}
+
+
+def test_watch_after_a_published_run_does_not_publish_again(tmp_path, monkeypatch):
+    _project(tmp_path)
+    client = _engine(_done())
+    client.publish.return_value = {"ruleset_id": "rs:new"}
+    # The server still reading "draft" must not matter: this directory published it.
+    client.list_rulesets.return_value = [{"ruleset_id": "rs:new", "status": "draft"}]
+    _wire(monkeypatch, tmp_path, client)
+    generate_cmd._run_generate(project_id="proj_abc", poll=True, timeout=30)
+
+    for args in (["watch"], ["watch", "--publish"]):
+        result = CliRunner().invoke(app, args)
+        assert result.exit_code == 0, result.output
+        assert "already published" in result.output
+
+    assert client.publish.call_count == 1
+
+
+def test_watch_after_aethis_publish_does_not_publish_again(tmp_path, monkeypatch):
+    _publish(tmp_path, monkeypatch, {"project_id": "proj_abc", "job_id": "job_1", **_run_record()})
+
+    result, client = _watch(tmp_path, monkeypatch, _done(), state=read_state(tmp_path))
+
+    assert result.exit_code == 0, result.output
+    client.publish.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["active", "deprecated", "archived"])
+def test_watch_does_not_repeat_a_publish_made_elsewhere(tmp_path, monkeypatch, status):
+    result, client = _watch(tmp_path, monkeypatch, _done(), "--publish", state=_run_record(), status=status)
+
+    assert result.exit_code == 0, result.output
+    client.publish.assert_not_called()
+
+
+def test_watch_does_not_publish_when_a_later_ruleset_is_the_latest(tmp_path, monkeypatch):
+    result, client = _watch(tmp_path, monkeypatch, _done(latest_ruleset_id="rs:later"), state=_run_record())
+
+    assert result.exit_code == 0, result.output
+    client.publish.assert_not_called()
+
+
+def test_watch_does_not_publish_when_it_cannot_check(tmp_path, monkeypatch):
+    _project(tmp_path)
+    client = _engine(_done())
+    client.list_rulesets.side_effect = httpx.ConnectError("down")
+    _wire(monkeypatch, tmp_path, client)
+    write_state(tmp_path, {"project_id": "proj_abc", "job_id": "job_1", **_run_record()})
+
+    result = CliRunner().invoke(app, ["watch"])
+
+    assert result.exit_code == 0, result.output
+    client.publish.assert_not_called()
+
+
+def test_watch_refuses_another_project_and_leaves_the_directory_alone(tmp_path, monkeypatch):
+    before = {"project_id": "proj_abc", "job_id": "job_1", "ruleset_id": "rs:old"}
+
+    result, client = _watch(tmp_path, monkeypatch, _done(), "-p", "proj_other", state=before)
+
+    assert result.exit_code == 1
+    assert read_state(tmp_path) == before
+    client.get_status.assert_not_called()
+
+
 def _publish(tmp_path, monkeypatch, state, *args):
     write_state(tmp_path, state)
     client = _engine({})
@@ -138,7 +208,8 @@ def test_publish_records_the_published_ruleset(tmp_path, monkeypatch, prior, pro
     assert (state["ruleset_id"], state["ruleset_job_id"]) == ("rs:new", producer)
 
 
-def test_publishing_another_project_leaves_this_directorys_ruleset(tmp_path, monkeypatch):
-    state = _publish(tmp_path, monkeypatch, {"project_id": "proj_abc", "ruleset_id": "rs:old"}, "-p", "proj_other")
+@pytest.mark.parametrize("recorded", [{"project_id": "proj_abc"}, {}])
+def test_publishing_another_project_leaves_this_directorys_ruleset(tmp_path, monkeypatch, recorded):
+    state = _publish(tmp_path, monkeypatch, {**recorded, "ruleset_id": "rs:old"}, "-p", "proj_other")
 
     assert state["ruleset_id"] == "rs:old"

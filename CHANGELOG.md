@@ -10,7 +10,7 @@ Security:
 
 Added:
 
-- `aethis watch` resumes watching a generation job, for example after a poll timeout. It starts nothing, and finishes as the run that started the job would have: it records the ruleset in `.aethis/state.json` and publishes it, unless that run used `--no-publish`. A job this directory has no record of starting (including one started by an earlier version) is left unpublished unless you pass `--publish`. A job other than the recorded one is refused unless you name it with `--job-id`.
+- `aethis watch` resumes watching a generation job, for example after a poll timeout. It starts nothing, and finishes as the run that started the job would have: it records the ruleset in `.aethis/state.json` and publishes it, unless that run used `--no-publish`. A job this directory has no record of starting (including one started by an earlier version) is left unpublished unless you pass `--publish`. A job other than the recorded one is refused unless you name it with `--job-id`. It never publishes a ruleset that was already published, from this directory or elsewhere, or one it cannot check, and it refuses a `--project-id` other than the directory's own project.
 
 Changed:
 
