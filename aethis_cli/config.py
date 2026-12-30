@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 import yaml
+from rich.console import Console
+from rich.markup import escape
 
 from aethis_cli.errors import ConfigError, ProjectNotFound
 
@@ -604,6 +606,26 @@ def read_state(config_path: Path) -> dict:
     if state_file.exists():
         return json.loads(state_file.read_text())
     return {}
+
+
+def recorded_ruleset_id(config_path: Path) -> Optional[str]:
+    """The ruleset_id commands default to, warning if a later job did not produce it.
+
+    ``job_id`` is written when a generation is queued and ``ruleset_id`` only when
+    one succeeds, so the two can come from different runs. The warning goes to
+    stderr to leave ``--output json`` intact. A state file written before
+    ``ruleset_job_id`` existed cannot be checked and is not warned about.
+    """
+    state = read_state(config_path)
+    ruleset_id = state.get("ruleset_id")
+    job_id, producer = state.get("job_id"), state.get("ruleset_job_id")
+    if ruleset_id and job_id and producer and job_id != producer:
+        Console(stderr=True, soft_wrap=True).print(
+            f"[yellow]![/yellow] The ruleset recorded in .aethis/state.json ({escape(str(ruleset_id))}) "
+            f"is not from the latest generation job ({escape(str(job_id))}); it was produced by "
+            f"{escape(str(producer))}. Pass --ruleset-id to choose a ruleset explicitly."
+        )
+    return ruleset_id
 
 
 def _find_config(start: Path) -> Path:

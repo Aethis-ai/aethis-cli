@@ -29,7 +29,7 @@ from aethis_cli.config import (
     load_client_or_anon,
     load_project_config,
     make_authed_client,
-    read_state,
+    recorded_ruleset_id,
     resolve_anthropic_key,
     resolve_api_key,
 )
@@ -48,8 +48,7 @@ def _show_fields(ruleset_id: Optional[str]) -> None:
     cfg, client = load_client_or_anon()
 
     if not ruleset_id:
-        state = read_state(cfg.config_path)
-        ruleset_id = state.get("ruleset_id")
+        ruleset_id = recorded_ruleset_id(cfg.config_path)
         if not ruleset_id:
             console.print("[red]No ruleset_id. Run 'aethis generate' first or pass --ruleset-id.[/red]")
             raise typer.Exit(code=1)
@@ -220,7 +219,7 @@ def pull(
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1)
 
-    rid = ruleset_id or read_state(cfg.config_path).get("ruleset_id")
+    rid = ruleset_id or recorded_ruleset_id(cfg.config_path)
     if not rid:
         console.print("[red]No ruleset_id. Run 'aethis generate' first or pass --ruleset-id.[/red]")
         raise typer.Exit(code=1)

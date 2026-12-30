@@ -15,7 +15,7 @@ from aethis_cli.config import (
     authorize_credential_server,
     get_profile,
     load_project_config,
-    read_state,
+    recorded_ruleset_id,
     resolve_credential_base_url,
 )
 from aethis_cli.errors import AethisAPIError, ConfigError, ProjectNotFound
@@ -138,8 +138,7 @@ def _print_project_section() -> tuple[Optional[object], Optional[str]]:
     if cfg.project_id:
         console.print(f"[bold]Project ID:[/bold]  {cfg.project_id}")
 
-    state = read_state(cfg.config_path)
-    ruleset_id = state.get("ruleset_id")
+    ruleset_id = recorded_ruleset_id(cfg.config_path)
     if ruleset_id:
         console.print(f"[bold]Ruleset:[/bold]      {ruleset_id}  [dim](from .aethis/state.json)[/dim]")
     return cfg, ruleset_id
@@ -266,7 +265,7 @@ def _emit_json_status(project_id: Optional[str], target: _Target) -> None:
     cfg = None
     try:
         cfg = load_project_config()
-        ruleset_id = read_state(cfg.config_path).get("ruleset_id")
+        ruleset_id = recorded_ruleset_id(cfg.config_path)
         state["project"] = {
             "name": cfg.project,
             "config_path": str(cfg.config_path / "aethis.yaml"),

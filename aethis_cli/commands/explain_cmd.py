@@ -9,7 +9,7 @@ from rich.table import Table
 
 from aethis_cli import contract
 from aethis_cli.commands._id_utils import require_ruleset_id
-from aethis_cli.config import load_client_or_anon, read_state
+from aethis_cli.config import load_client_or_anon, recorded_ruleset_id
 from aethis_cli.decision_view import print_identity, print_sources
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel
@@ -48,8 +48,7 @@ def explain(
     cfg, client = load_client_or_anon()
 
     if not ruleset_id:
-        state = read_state(cfg.config_path)
-        ruleset_id = state.get("ruleset_id")
+        ruleset_id = recorded_ruleset_id(cfg.config_path)
         if not ruleset_id:
             console.print(
                 "[red]No ruleset_id.[/red] Pass --ruleset-id or run from a project "
