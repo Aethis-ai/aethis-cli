@@ -137,11 +137,11 @@ def _print_project_section() -> tuple[Optional[object], Optional[str]]:
     console.print(f"[bold]Project:[/bold]     {cfg.project}")
     console.print(f"[bold]Config:[/bold]      {cfg.config_path / 'aethis.yaml'}")
     if cfg.project_id:
-        console.print(f"[bold]Project ID:[/bold]  {cfg.project_id}")
+        console.print(f"[bold]Project ID:[/bold]  {markup_safe(cfg.project_id)}")
 
     ruleset_id = recorded_ruleset_id(cfg.config_path)
     if ruleset_id:
-        console.print(f"[bold]Ruleset:[/bold]      {ruleset_id}  [dim](from .aethis/state.json)[/dim]")
+        console.print(f"[bold]Ruleset:[/bold]      {markup_safe(ruleset_id)}  [dim](from .aethis/state.json)[/dim]")
     return cfg, ruleset_id
 
 
@@ -184,7 +184,7 @@ def _print_identity_section(target: _Target) -> None:
         else:
             console.print(
                 f"[bold]Identity:[/bold]    [red]✗ could not reach /me (HTTP {e.status_code})[/red]  "
-                f"[dim]({e.detail})[/dim]"
+                f"[dim]({markup_safe(e.detail)})[/dim]"
             )
         return
 
@@ -193,9 +193,12 @@ def _print_identity_section(target: _Target) -> None:
     tier = me.get("rate_limit_tier", "?")
     scopes = me.get("scopes") or []
     author_badge = "[green]✓ authoring[/green]" if me.get("can_author") else "[dim]read-only[/dim]"
-    console.print(f"[bold]Identity:[/bold]    {key_id}  [dim]({tenant} · {tier} · {author_badge})[/dim]")
+    console.print(
+        f"[bold]Identity:[/bold]    {markup_safe(key_id)}  "
+        f"[dim]({markup_safe(tenant)} · {markup_safe(tier)} · {author_badge})[/dim]"
+    )
     if scopes:
-        console.print(f"[bold]Scopes:[/bold]      {', '.join(sorted(scopes))}")
+        console.print(f"[bold]Scopes:[/bold]      {markup_safe(', '.join(sorted(scopes)))}")
 
 
 def _print_generation_section(project_id: str, target: _Target) -> None:
@@ -217,7 +220,7 @@ def _print_generation_section(project_id: str, target: _Target) -> None:
 
     ps = result.get("project_status", "unknown")
     color = {"ready": "green", "failed": "red", "generating": "yellow"}.get(ps, "white")
-    console.print(f"\n[bold]Generation[/bold] — {project_id}")
+    console.print(f"\n[bold]Generation[/bold] — {markup_safe(project_id)}")
     console.print(f"  Project: [bold {color}]{markup_safe(ps)}[/bold {color}]")
     if result.get("generation_contract_version") == 1:
         console.print(f"  Telemetry: {markup_safe(result.get('telemetry_availability', 'unknown'))}")

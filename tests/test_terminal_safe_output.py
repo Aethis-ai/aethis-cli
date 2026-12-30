@@ -419,6 +419,187 @@ def _decide_result(capsys, tmp_path):
     )
 
 
+def _whoami(capsys, tmp_path):
+    client = MagicMock()
+    client.whoami.return_value = {"key_id": H, "tenant_id": H, "rate_limit_tier": H, "scopes": [H]}
+    return _invoke(
+        ["whoami"],
+        whoami_cmd__project_credential_server=MagicMock(return_value="https://x.example"),
+        whoami_cmd__is_anonymous_active=MagicMock(return_value=False),
+        whoami_cmd__resolve_cached_key=MagicMock(return_value="k"),
+        whoami_cmd__AethisClient=MagicMock(return_value=client),
+    )
+
+
+def _status_identity(capsys, tmp_path):
+    from aethis_cli.commands import status_cmd
+
+    client = MagicMock()
+    client.whoami.return_value = {"key_id": H, "tenant_id": H, "rate_limit_tier": H, "scopes": [H]}
+    client.whoami_error = None
+    target = status_cmd._Target("https://x.example", "default", None)
+    with (
+        patch.object(status_cmd, "get_profile", return_value={}),
+        patch.object(status_cmd, "resolve_cached_key", return_value="k"),
+        patch.object(status_cmd, "AethisClient", return_value=client),
+    ):
+        out = _capture(capsys, status_cmd._print_identity_section, target)
+        client.whoami.side_effect = AethisAPIError(500, H)
+        return out + _capture(capsys, status_cmd._print_identity_section, target)
+
+
+def _rulebook(method: str, result: object, args: list[str]) -> str:
+    client = MagicMock()
+    getattr(client, method).return_value = result
+    return _invoke(args, rulebooks_cmd__load_client_or_fallback=_loader(client))
+
+
+def _rulebook_get_fields(capsys, tmp_path):
+    return _rulebook("get_rulebook_fields", {"field_lock_state": H, "fields": []}, ["rulebooks", "get-fields", "rb_1"])
+
+
+def _rulebook_set_fields(capsys, tmp_path):
+    fields = tmp_path / "fields.yaml"
+    fields.write_text("- key: a\n  sort: Bool\n")
+    return _rulebook(
+        "set_rulebook_fields",
+        {"field_lock_state": H, "fields": []},
+        ["rulebooks", "set-fields", "rb_1", "-f", str(fields)],
+    )
+
+
+def _rulebook_create(capsys, tmp_path):
+    # The raw JSON that follows the message is --json style output and not under test.
+    with patch.object(console, "print_json"):
+        return _rulebook(
+            "create_rulebook",
+            {"rulebook_id": H, "slug": H},
+            ["rulebooks", "create", "n", "--domain", "d", "--slug", "a/b"],
+        )
+
+
+def _rulebook_activate(capsys, tmp_path):
+    return _rulebook("activate_rulebook", {"status": H}, ["rulebooks", "activate", "rb_1"])
+
+
+def _rulebook_archive(capsys, tmp_path):
+    return _rulebook("archive_rulebook", {"status": H}, ["rulebooks", "archive", "rb_1", "--yes"])
+
+
+def _project_archive(capsys, tmp_path):
+    client = MagicMock()
+    client.archive_project.return_value = {"previous_status": H}
+    return _invoke(["projects", "archive", "proj_1", "--yes"], projects_cmd__load_client_or_fallback=_loader(client))
+
+
+def _ruleset_archive(capsys, tmp_path):
+    client = MagicMock()
+    client.archive_ruleset.return_value = {"previous_status": H}
+    return _invoke(["rulesets", "archive", "a:1", "--yes"], rulesets_cmd__load_client_or_fallback=_loader(client))
+
+
+def _publish(capsys, tmp_path):
+    client = MagicMock()
+    client.run_tests.return_value = {"total": 0, "passed": 0, "failed": 0, "errors": 0}
+    client.publish.return_value = {
+        "ruleset_id": H,
+        "slug": H,
+        "state": "testing",
+        "rulebook_id": H,
+        "ruleset_name": H,
+    }
+    return _invoke(
+        ["publish", "-p", "proj_1"],
+        publish_cmd__load_project_config=MagicMock(),
+        publish_cmd__resolve_api_key=MagicMock(return_value="k"),
+        publish_cmd__make_authed_client=MagicMock(return_value=client),
+    )
+
+
+def _publish_unverified_citations(capsys, tmp_path):
+    from aethis_cli.commands.publish_cmd import _verify_citations_landed
+
+    client = MagicMock()
+    client.explain.side_effect = AethisAPIError(500, H)
+    return _capture(capsys, _verify_citations_landed, client, H, {"k"})
+
+
+def _invalid_ruleset_id(capsys, tmp_path):
+    import typer
+
+    from aethis_cli.commands._id_utils import require_ruleset_id
+
+    for value in (H.replace(":", "").replace("/", ""), "proj_" + H):
+        with pytest.raises(typer.Exit):
+            require_ruleset_id(value)
+    return capsys.readouterr().out
+
+
+def _stale_pointer(capsys, tmp_path):
+    from aethis_cli.commands.generate_cmd import _invalidate_stale_pointer
+    from aethis_cli.config import write_state
+
+    for status in ("timeout", "failed"):
+        write_state(tmp_path, {"ruleset_id": H, "project_id": H})
+        _invalidate_stale_pointer(tmp_path, status)
+    return capsys.readouterr().out
+
+
+def _generate_done(capsys, tmp_path):
+    from aethis_cli.commands.generate_cmd import _poll_until_done
+
+    client = MagicMock()
+    client.get_status.return_value = {"job": {"status": "success", "result_ruleset_id": H}}
+    out = _capture(capsys, _poll_until_done, client, "proj_1", tmp_path, no_progress=True)
+    out += _capture(capsys, _poll_until_done, client, "proj_1", tmp_path, no_progress=True, no_publish=True)
+    client.publish.side_effect = AethisAPIError(500, "no")
+    return out + _capture(capsys, _poll_until_done, client, "proj_1", tmp_path, no_progress=True)
+
+
+def _generate_project(capsys, tmp_path):
+    from aethis_cli.commands.generate_cmd import _resolve_or_create_project
+
+    client = MagicMock()
+    client.get_project.side_effect = AethisAPIError(404, "gone")
+    client.create_project.return_value = {"project_id": H}
+    return _capture(capsys, _resolve_or_create_project, client, MagicMock(config_path=tmp_path), H)
+
+
+def _guidance_list(capsys, tmp_path):
+    client = MagicMock()
+    client.list_guidance.return_value = [{"source": H, "version": H, "guidance_text": H}]
+    return _invoke(
+        ["guidance", "list", "-p", "proj_1"],
+        guidance_cmd__load_project_config=MagicMock(),
+        guidance_cmd__resolve_api_key=MagicMock(return_value="k"),
+        guidance_cmd__make_authed_client=MagicMock(return_value=client),
+    )
+
+
+def _cancel(capsys, tmp_path):
+    client = MagicMock()
+    client.get_status.return_value = {"job": {"job_id": H, "status": "running"}}
+    client.get_status.return_value["generation_contract_version"] = 1
+    client.cancel_generation.return_value = {"job_id": H, "outcome": "cancelled", "project_released": True}
+    return _invoke(["cancel", "-p", "proj_1", "--yes"], cancel_cmd__load_client_or_fallback=_loader(client))
+
+
+def test_invalid_url_is_reported_not_raised(monkeypatch, capsys) -> None:
+    import httpx
+
+    from aethis_cli import main
+
+    def _raise() -> None:
+        raise httpx.InvalidURL("Invalid non-printable ASCII character in URL, '\\x1b'")
+
+    monkeypatch.setattr(main, "app", _raise)
+    monkeypatch.setattr("aethis_cli.update_check.start_background_check", lambda *a: None)
+    with pytest.raises(SystemExit) as exit_info:
+        main.cli()
+    assert exit_info.value.code == 1
+    assert "Invalid request URL" in _SGR.sub("", capsys.readouterr().out)
+
+
 def test_two_values_cannot_combine_into_markup(capsys, tmp_path) -> None:
     """Each half is inert alone; side by side they spell a Rich tag."""
     from aethis_cli.commands.decide_cmd import _print_explanation, _print_trace
@@ -501,6 +682,23 @@ def test_list_tables_escape_control_characters(capsys) -> None:
         _fields_title,
         _explain_title,
         _decide_result,
+        _whoami,
+        _status_identity,
+        _rulebook_get_fields,
+        _rulebook_set_fields,
+        _rulebook_create,
+        _rulebook_activate,
+        _rulebook_archive,
+        _project_archive,
+        _ruleset_archive,
+        _publish,
+        _publish_unverified_citations,
+        _invalid_ruleset_id,
+        _stale_pointer,
+        _generate_done,
+        _generate_project,
+        _guidance_list,
+        _cancel,
     ],
     ids=lambda f: f.__name__.lstrip("_"),
 )

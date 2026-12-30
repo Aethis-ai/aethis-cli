@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.auth_helpers import is_anonymous_active, resolve_cached_key
 from aethis_cli.client import AethisClient
 from aethis_cli.config import project_credential_server
@@ -40,12 +41,12 @@ def whoami() -> None:
         error_panel(e)
         raise typer.Exit(code=1)
 
-    console.print(f"[bold]Key:[/bold]         {me.get('key_id')}")
-    console.print(f"[bold]Tenant:[/bold]      {me.get('tenant_id')}")
-    console.print(f"[bold]Tier:[/bold]        {me.get('rate_limit_tier')}")
+    console.print(f"[bold]Key:[/bold]         {markup_safe(me.get('key_id'))}")
+    console.print(f"[bold]Tenant:[/bold]      {markup_safe(me.get('tenant_id'))}")
+    console.print(f"[bold]Tier:[/bold]        {markup_safe(me.get('rate_limit_tier'))}")
     scopes = me.get("scopes") or []
     scopes_str = ", ".join(sorted(scopes)) if scopes else "(none)"
-    console.print(f"[bold]Scopes:[/bold]      {scopes_str}")
+    console.print(f"[bold]Scopes:[/bold]      {markup_safe(scopes_str)}")
     if me.get("can_author"):
         console.print("[green]✓ Authoring enabled[/green] — you can create and publish rulesets.")
     else:

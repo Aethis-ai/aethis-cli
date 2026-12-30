@@ -685,7 +685,7 @@ def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[s
             client.get_project(pid)
         except AethisAPIError as e:
             if e.status_code == 404:
-                info(f"Project {pid} not found on server, creating new project")
+                info(f"Project {markup_safe(pid)} not found on server, creating new project")
                 pid = None
             else:
                 raise
@@ -694,7 +694,7 @@ def _resolve_or_create_project(client: AethisClient, cfg, project_id: Optional[s
         pid = result["project_id"]
         # Reset the uploaded-sources ledger — a fresh project has none.
         write_state(cfg.config_path, {"project_id": pid, "uploaded_sources": {}, "uploaded_sources_project": pid})
-        info(f"Created project {pid}")
+        info(f"Created project {markup_safe(pid)}")
     return pid
 
 
@@ -790,7 +790,10 @@ def _upload_sources(client: AethisClient, pid: str, project_dir: Path) -> Upload
             try:
                 client.update_source(pid, prior_id, status="active")
             except Exception as rollback_error:  # noqa: BLE001 — preserve the upload failure
-                warn(f"Replacement upload failed and source {prior_id} could not be reactivated: {rollback_error}")
+                warn(
+                    f"Replacement upload failed and source {markup_safe(prior_id)} could not be reactivated: "
+                    f"{markup_safe(rollback_error)}"
+                )
             raise
         sources = response.get("sources") or []
         replacement_id = sources[0].get("source_id") if sources and isinstance(sources[0], dict) else None
@@ -1426,7 +1429,9 @@ def _sync_value_spaces(client: AethisClient, project_dir: Path, referenced: set)
         sync_state[name] = result.get("version")
         write_state(project_dir, {"value_space_sync": dict(sync_state)})
         verb = "synced" if result.get("created") else "already current at"
-        info(f"Value space '{name}' {verb} v{result.get('version')} ({len(space.get('members') or [])} members)")
+        info(
+            f"Value space '{name}' {verb} v{markup_safe(result.get('version'))} ({len(space.get('members') or [])} members)"
+        )
 
 
 def _upload_field_vocabulary(client: AethisClient, pid: str, project_dir: Path) -> None:
@@ -1824,7 +1829,7 @@ def _run_generate(
             console.print(f"[red]{escape(safe_text(str(exc)))}[/red]")
             raise typer.Exit(code=1) from None
         write_state(project_dir, {"project_id": pid, "job_id": job["job_id"]})
-        info(f"Generation queued (job={job['job_id']})")
+        info(f"Generation queued (job={markup_safe(job['job_id'])})")
         shown_thinking_warnings = _render_thinking_warnings(job)
         # Surface the remaining generate budget from the POST's X-RateLimit-*
         # headers (epic #552) — captured now, before polling /status overwrites
@@ -1841,7 +1846,9 @@ def _run_generate(
 
         if not poll:
             if bundle_digest:
-                console.print(f"Bundle contract digest {bundle_digest}: check it against the job status later.")
+                console.print(
+                    f"Bundle contract digest {markup_safe(bundle_digest)}: check it against the job status later."
+                )
             console.print("Use 'aethis status' to check progress.")
             return
 
@@ -1971,7 +1978,7 @@ def _send_bundle_contract(
         digest = _stored_digest(result)
         if digest is None:
             raise BundleContractError("the engine did not return a bundle contract digest; stopping before generation")
-        info(f"Bundle contract stored ({digest})")
+        info(f"Bundle contract stored ({markup_safe(digest)})")
         return digest
     if advertised is None:
         warn("A stored bundle contract could not be checked (the engine's API schema could not be read); continuing.")
@@ -2160,7 +2167,7 @@ def _report_field_diff(
         schema = client.get_schema(ruleset_id)
     except (AethisAPIError, httpx.HTTPError) as e:
         warn(
-            f"Could not read the schema of ruleset {ruleset_id} ({_error_reason(e)}), so the "
+            f"Could not read the schema of ruleset {markup_safe(ruleset_id)} ({markup_safe(_error_reason(e))}), so the "
             f"pinned-vs-produced field diff was not computed. The draft may no "
             f"longer be retrievable."
         )
@@ -2230,7 +2237,7 @@ def _report_field_diff(
             synced_version = sync_state.get(space_name)
             if synced_version is not None and synced_version != resolved_version:
                 warn(
-                    f"Value space '{space_name}' advanced to v{resolved_version} during "
+                    f"Value space '{markup_safe(space_name)}' advanced to v{markup_safe(resolved_version)} during "
                     f"generation (this checkout synced against v{synced_version}). Legal — "
                     f"the generation snapshot resolved the newer head — but check the delta."
                 )
@@ -2252,18 +2259,18 @@ def _report_field_diff(
         member_drift.append((key, sorted(actual_members - pinned_members), sorted(pinned_members - actual_members)))
 
     for line in verified_lines:
-        console.print(f"[dim]{line}[/dim]")
+        console.print(f"[dim]{markup_safe(line)}[/dim]")
     for problem in ref_problems:
-        warn(problem)
+        warn(markup_safe(problem))
 
     if not missing and not extra and not member_drift and not ref_problems:
         success(f"Fields: all {len(pinned)} pinned field(s) were produced.")
         return
 
     if missing:
-        console.print(f"[yellow]Pinned but not produced:[/yellow] {', '.join(missing)}")
+        console.print(f"[yellow]Pinned but not produced:[/yellow] {markup_safe(', '.join(missing))}")
     if extra:
-        console.print(f"[yellow]Produced but not pinned:[/yellow] {', '.join(extra)}")
+        console.print(f"[yellow]Produced but not pinned:[/yellow] {markup_safe(', '.join(extra))}")
     for key, unpinned, dropped in member_drift:
         detail = []
         if unpinned:
@@ -2272,7 +2279,9 @@ def _report_field_diff(
             detail.append(f"dropped {', '.join(dropped)}")
         if not produced_members.get(key):
             detail.append("the produced field declares no members at all")
-        console.print(f"[red]Enum members differ from the pin:[/red] {key} — {'; '.join(detail)}")
+        console.print(
+            f"[red]Enum members differ from the pin:[/red] {markup_safe(key)} — {markup_safe('; '.join(detail))}"
+        )
     if member_drift:
         console.print(
             "[dim]A generated member the spec did not pin can change decisions "
@@ -2400,9 +2409,10 @@ def _invalidate_stale_pointer(project_dir: Path, status: str, *, produced_id: Op
         # an earlier generation — a false claim about the exact fact this
         # whole guard exists to keep honest.
         return
+    shown = markup_safe(prior)
     if status != "failed":
         warn(
-            f"'.aethis/state.json' still records ruleset {prior} from an earlier generation. "
+            f"'.aethis/state.json' still records ruleset {shown} from an earlier generation. "
             f"This run has not recorded one, so 'aethis fields pull' would sync from that "
             f"earlier ruleset rather than from this job."
         )
@@ -2412,14 +2422,14 @@ def _invalidate_stale_pointer(project_dir: Path, status: str, *, produced_id: Op
         # something to compare rather than written back automatically.
         console.print(
             f"[dim]  If the job in fact finished, 'aethis --output json projects show "
-            f"{state.get('project_id') or '<project-id>'}' names it as 'latest_ruleset_id'.[/dim]"
+            f"{markup_safe(state.get('project_id') or '<project-id>')}' names it as 'latest_ruleset_id'.[/dim]"
         )
         return
     write_state(project_dir, {"ruleset_id": None})
     warn(
-        f"Cleared the recorded ruleset {prior} — it is from an earlier generation, not this "
+        f"Cleared the recorded ruleset {shown} — it is from an earlier generation, not this "
         f"one, so 'aethis fields pull' will refuse rather than silently sync from it. Pass "
-        f"'--ruleset-id {prior}' explicitly if that earlier ruleset is what you want."
+        f"'--ruleset-id {shown}' explicitly if that earlier ruleset is what you want."
     )
 
 
@@ -2538,7 +2548,7 @@ def _poll_until_done(
                         console.print()
                         console.print(
                             "[bold red]Bundle contract not captured:[/bold red] the build reports "
-                            f"{escape(safe_text(str(seen)))} but the stored contract is {expected_bundle_digest}. "
+                            f"{escape(safe_text(str(seen)))} but the stored contract is {markup_safe(expected_bundle_digest)}. "
                             "Nothing was published."
                         )
                         return GenerationOutcome("contract_mismatch", ruleset_id, job.get("value_spaces_resolved"))
@@ -2581,7 +2591,7 @@ def _poll_until_done(
                     # they chose from the one that happened to them.
                     if ruleset_id:
                         success(
-                            f"Done! Ruleset: {ruleset_id} — left unpublished (--no-publish); "
+                            f"Done! Ruleset: {markup_safe(ruleset_id)} — left unpublished (--no-publish); "
                             f"run 'aethis publish' to activate it."
                         )
                     else:
@@ -2596,7 +2606,7 @@ def _poll_until_done(
                 try:
                     published = client.publish(pid)
                     if ruleset_id:
-                        success(f"Done! Ruleset published: {ruleset_id}")
+                        success(f"Done! Ruleset published: {markup_safe(ruleset_id)}")
                     else:
                         success("Done! Ruleset generated — run 'aethis status' to get its id.")
                 except (AethisAPIError, httpx.HTTPError) as e:
@@ -2610,7 +2620,7 @@ def _poll_until_done(
                     # from the deliberate --no-publish one above.
                     warn(f"Publish did not run: {markup_safe(e)}")
                     if ruleset_id:
-                        success(f"Done! Ruleset: {ruleset_id} (run 'aethis publish' to activate)")
+                        success(f"Done! Ruleset: {markup_safe(ruleset_id)} (run 'aethis publish' to activate)")
                     else:
                         success("Done! Ruleset generated (run 'aethis publish' to activate).")
                 # The publish response carries the source check and repeats the
@@ -2640,16 +2650,18 @@ def _poll_until_done(
         f"has not been reported as failed (last reported status: {escape(safe_text(str(last_status or 'none')))})."
     )
     # soft_wrap: these are commands to copy, so they must not be broken mid-line.
-    console.print(f"  Check it:   aethis status -p {pid}", soft_wrap=True)
+    shown_pid = markup_safe(pid)
+    console.print(f"  Check it:   aethis status -p {shown_pid}", soft_wrap=True)
     if not no_publish:
-        console.print(f"  Once the job reports success, activate it:   aethis publish -p {pid}", soft_wrap=True)
+        console.print(f"  Once the job reports success, activate it:   aethis publish -p {shown_pid}", soft_wrap=True)
         if expected_bundle_digest:
             console.print(
-                f"  Before publishing, check the job's bundle contract digest is {expected_bundle_digest}.",
+                f"  Before publishing, check the job's bundle contract digest is "
+                f"{markup_safe(expected_bundle_digest)}.",
                 soft_wrap=True,
             )
     console.print(
-        f"[dim]If you intend to abandon a stale run, use 'aethis cancel -p {pid}'. "
+        f"[dim]If you intend to abandon a stale run, use 'aethis cancel -p {shown_pid}'. "
         "Cancellation releases the project but may not stop an already-running worker.[/dim]"
     )
     if total_blips:

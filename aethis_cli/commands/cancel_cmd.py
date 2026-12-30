@@ -6,6 +6,7 @@ from typing import Optional
 
 import typer
 
+from aethis_cli._terminal_safe import markup_safe, safe_text
 from aethis_cli.config import load_client_or_fallback, load_project_config
 from aethis_cli.errors import AethisAPIError, ProjectNotFound
 from aethis_cli.output import console, error_panel, success, warn
@@ -75,7 +76,8 @@ def cancel(
         raise typer.Exit(code=1)
     if job_id is not None and job_id != observed_job_id:
         console.print(
-            f"[red]Refusing: expected job {job_id}, but the project currently reports {observed_job_id}.[/red]"
+            f"[red]Refusing: expected job {markup_safe(job_id)}, "
+            f"but the project currently reports {markup_safe(observed_job_id)}.[/red]"
         )
         raise typer.Exit(code=1)
     if observed_status not in ("queued", "running") and not (job_id == observed_job_id and already_cancelled):
@@ -88,7 +90,7 @@ def cancel(
         console.print("[red]Cancellation in a non-interactive environment requires explicit --yes.[/red]")
         raise typer.Exit(code=1)
     confirm_or_abort(
-        f"Cancel generation {observed_job_id} for {pid}? This marks that job failed and releases its ownership",
+        f"Cancel generation {safe_text(observed_job_id)} for {safe_text(pid)}? This marks that job failed and releases its ownership",
         assume_yes=yes,
     )
 
@@ -102,8 +104,9 @@ def cancel(
         emit(result)
         return
 
-    job_id = result.get("job_id", "unknown")
+    job_id = markup_safe(result.get("job_id", "unknown"))
     outcome = result.get("outcome")
+    pid = markup_safe(pid)
     if result.get("project_released") is True:
         if outcome in ("cancelled", "already_cancelled"):
             success(f"Generation {job_id} {outcome.replace('_', ' ')}; project {pid} released.")
@@ -113,4 +116,4 @@ def cancel(
         warn(f"Generation {job_id} was marked failed, but project {pid} was not released by this request.")
     detail = result.get("detail")
     if detail:
-        console.print(str(detail), style="yellow", markup=False, highlight=False)
+        console.print(safe_text(detail), style="yellow", markup=False, highlight=False)

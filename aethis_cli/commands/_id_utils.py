@@ -6,6 +6,7 @@ from typing import Literal
 
 import typer
 
+from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.output import console
 
 IdKind = Literal["ruleset", "slug", "project", "unknown"]
@@ -38,14 +39,14 @@ def require_ruleset_id(value: str) -> None:
         return
     if kind == "project":
         console.print(
-            f"[red]'{value}' looks like a Project ID, not a Ruleset ID.[/red]\n"
+            f"[red]'{markup_safe(value)}' looks like a Project ID, not a Ruleset ID.[/red]\n"
             "[dim]Pass the 'Ruleset' column value from `aethis projects list` "
             "(e.g. example_ruleset:20260408-abc1234), or a slug like "
             "aethis/uk-fsm/universal-infant.[/dim]"
         )
     else:
         console.print(
-            f"[red]'{value}' is not a valid Ruleset ID or slug.[/red]\n"
+            f"[red]'{markup_safe(value)}' is not a valid Ruleset ID or slug.[/red]\n"
             "[dim]Ruleset IDs look like <name>:<yyyymmdd>-<sha>. "
             "Slugs look like <namespace>/<name> (e.g. aethis/uk-fsm/universal-infant). "
             "See `aethis rulesets list` for available rulesets.[/dim]"

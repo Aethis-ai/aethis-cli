@@ -117,4 +117,5 @@ def archive_project(
         error_panel(e)
         raise typer.Exit(code=1)
 
-    success(f"Project {project_id} archived (was: {result.get('previous_status', 'unknown')})")
+    previous = markup_safe(result.get("previous_status", "unknown"))
+    success(f"Project {markup_safe(project_id)} archived (was: {previous})")
