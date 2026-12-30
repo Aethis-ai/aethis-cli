@@ -40,7 +40,7 @@ from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.auth_helpers import resolve_cached_key
 from aethis_cli.client import make_anonymous_client
 from aethis_cli.commands._input_values import InputFileError, load_input_file
-from aethis_cli.commands.generate_cmd import check_display_metadata_support
+from aethis_cli.commands.generate_cmd import check_display_metadata_support, validate_fields_list
 from aethis_cli.config import load_client_or_fallback, resolve_base_url_with_source
 from aethis_cli.decision_view import print_blocking_errors, print_identity
 from aethis_cli.errors import AethisAPIError
@@ -365,6 +365,15 @@ def set_fields(
         fields = payload
     if not isinstance(fields, list) or not fields:
         raise typer.BadParameter(f"{file} must contain a non-empty list of field specs.")
+
+    # A rulebook may name a collection whose ``items`` live on a member
+    # ruleset, so no row here is required to declare them.
+    errors = validate_fields_list(fields, items_required_for=set())
+    if errors:
+        console.print(f"[red]{markup_safe(file)} is invalid:[/red]")
+        for error in errors:
+            console.print(f"  [red]✗[/red] {markup_safe(error)}")
+        raise typer.Exit(code=1)
 
     _cfg, client = load_client_or_fallback()
     # The file is posted as authored, so a property this engine does not model

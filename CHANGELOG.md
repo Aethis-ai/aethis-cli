@@ -15,6 +15,7 @@ Changed:
 
 Fixed:
 
+- `aethis rulebooks set-fields` now checks the fields file before sending it, as `generate` does for `fields.yaml`, and exits with code 1 listing what is wrong (for example a missing or duplicate key, an unknown `sort`, or an `enum` with no members). Some files that used to upload are now refused. A collection row does not need `items`.
 - `aethis generate` and `aethis refine` no longer draw the progress animation when stdout is not a terminal, even if `FORCE_COLOR` is set, so logs hold the outcome and not thousands of redraws. A new `--no-progress` flag turns it off at a terminal too, including a pseudo-terminal opened by a script or CI runner.
 - `decide`, `explain`, `fields`, `fields pull` and `status` now warn (on stderr) when the ruleset recorded in `.aethis/state.json` was not produced by the latest generation job recorded there, for example after `generate --no-poll` or an interrupted or failed run. State written by earlier versions does not record which job produced the ruleset, so it is not checked.
 - The record of uploaded source files now belongs to one project. `aethis generate --project-id <another project>` (and `fields discover`) from the same directory used to treat the files as already uploaded and send none.
