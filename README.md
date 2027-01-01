@@ -323,10 +323,13 @@ A Rulebook is the whole form — the unit `/decide` evaluates against. It owns a
 | `aethis rulesets list <rulebook>` | List rulesets in a rulebook |
 | `aethis rulesets show <rulebook> <ruleset_name>` | Full version history for one ruleset name |
 | `aethis rulesets promote-to-live <rulebook> <ruleset_name> <ruleset_id>` | Atomic promotion: demote prior live → archived, promote candidate, cut new Rulebook version |
-| `aethis rulesets set-visibility <ruleset_id> public\|private` | Allow or stop use of a ruleset without an API key |
+| `aethis rulesets set-visibility <ruleset_id> public\|private` | Make a ruleset public or private |
 
-A ruleset published into a rulebook stays private. To let people use it without
-an API key, publish it, promote it, then make it public:
+A ruleset published into a rulebook stays private. Making it public lets anyone,
+without an API key, **read its rules** (`fields`, `explain`, `rulesets graph`)
+and evaluate it, and lists it in the public catalogue
+(`aethis rulesets list --public`). Making it private again cannot take back what
+has already been read. To make it public, publish it, promote it, then run:
 
 ```bash
 aethis publish --rulebook <rulebook> --ruleset-name <name>
@@ -336,6 +339,16 @@ aethis rulesets set-visibility <ruleset_id> public   # add --yes in scripts
 
 This makes the ruleset public, not the rulebook. Evaluating a whole rulebook
 still needs an API key.
+
+- **Citations.** If the ruleset declares citations that were not resolved at
+  publish, `set-visibility` is refused (422). Pass `--source-targets` with `url`
+  entries to `aethis publish`. A ruleset with `file` citations cannot be made
+  public.
+- **New versions.** Visibility belongs to one ruleset ID. After you promote a
+  new version, it is private and the old public one is archived, so keyless use
+  stops until you run `set-visibility` on the new ID.
+- **Not live yet.** A ruleset set public before promotion becomes publicly
+  readable when it is promoted, with no further question.
 
 ### Account
 

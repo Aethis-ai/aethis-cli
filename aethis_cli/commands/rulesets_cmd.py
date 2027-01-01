@@ -456,10 +456,14 @@ def set_ruleset_visibility(
     visibility: str = typer.Argument(..., help="'public' or 'private'."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation"),
 ) -> None:
-    """Make a ruleset public (anyone can use it without an API key) or private.
+    """Make a ruleset public or private.
+
+    Public means anyone, without an API key, can read its rules and evaluate it,
+    and it is listed in the public catalogue. This needs the ruleset to be live
+    (see ``promote-to-live``); if it is not live yet, it takes effect when it is
+    promoted, with no further question.
 
     A ruleset published into a rulebook stays private until you change it here.
-    Anonymous use also needs the ruleset to be live (see ``promote-to-live``).
     """
     require_ruleset_id(ruleset_id)
     if classify_id(ruleset_id) != "ruleset":
@@ -471,7 +475,9 @@ def set_ruleset_visibility(
 
     if visibility == "public":
         confirm_or_abort(
-            f"Make ruleset {ruleset_id} public? Anyone will be able to use it without an API key",
+            f"Make ruleset {ruleset_id} public? Anyone will be able to read its rules and evaluate it "
+            "without an API key, and it will be listed in the public catalogue. "
+            "If it is not live yet, this happens when it is promoted",
             assume_yes=yes,
         )
 
@@ -485,6 +491,13 @@ def set_ruleset_visibility(
 
     previous = markup_safe(result.get("previous_visibility", "unknown"))
     success(f"Ruleset {markup_safe(ruleset_id)} is now {visibility} (was: {previous})")
+    if visibility == "public":
+        console.print(
+            "[dim]Anyone can read its rules, evaluate it and find it in the public catalogue "
+            "once the ruleset is live.[/dim]"
+        )
+    if result.get("description_sanitized"):
+        warn("The ruleset description was cleared because it contained internal identifiers.")
     render_source_safeguards(result)
 
 
