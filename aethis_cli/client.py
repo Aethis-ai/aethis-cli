@@ -781,6 +781,14 @@ class AethisClient:
     def archive_ruleset(self, ruleset_id: str) -> dict:
         return self._request("POST", f"/api/v1/public/rulesets/{ruleset_id}/archive")
 
+    def set_ruleset_visibility(self, ruleset_id: str, visibility: str) -> dict:
+        """Make a ruleset ``"public"`` or ``"private"``. Owner only."""
+        return self._request(
+            "PATCH",
+            f"/api/v1/public/rulesets/{ruleset_id}/visibility",
+            json={"visibility": visibility},
+        )
+
     # -- Rulebooks API (Phase B.1 — converged 2-term model) --
 
     def create_rulebook(

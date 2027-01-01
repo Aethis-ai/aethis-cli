@@ -18,7 +18,7 @@ from rich.table import Table
 
 from aethis_cli._terminal_safe import markup_safe
 from aethis_cli.client import make_anonymous_client
-from aethis_cli.commands._id_utils import require_ruleset_id
+from aethis_cli.commands._id_utils import classify_id, require_ruleset_id
 from aethis_cli.config import load_client_or_anon, load_client_or_fallback, resolve_base_url_with_source
 from aethis_cli.errors import AethisAPIError
 from aethis_cli.output import console, error_panel, success, warn
@@ -28,7 +28,7 @@ from aethis_cli.source_safeguards import render_source_safeguards
 
 rulesets_app = typer.Typer(
     name="rulesets",
-    help="List, create, show, promote, archive rulesets.",
+    help="List, create, show, promote, archive rulesets and set their visibility.",
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
@@ -445,6 +445,47 @@ def graph_ruleset(
     console.print(_build_ruleset_graph_nodes_table(nodes, title=f"Nodes — {ruleset_id}"))
     if result.get("mermaid"):
         console.print("\n[dim]Mermaid diagram available — rerun with --mermaid to print it.[/dim]")
+
+
+@rulesets_app.command(name="set-visibility")
+def set_ruleset_visibility(
+    ruleset_id: str = typer.Argument(
+        ...,
+        help="Ruleset ID (e.g. example_ruleset:20260408-abc1234). Not a slug or Project ID.",
+    ),
+    visibility: str = typer.Argument(..., help="'public' or 'private'."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation"),
+) -> None:
+    """Make a ruleset public (anyone can use it without an API key) or private.
+
+    A ruleset published into a rulebook stays private until you change it here.
+    Anonymous use also needs the ruleset to be live (see ``promote-to-live``).
+    """
+    require_ruleset_id(ruleset_id)
+    if classify_id(ruleset_id) != "ruleset":
+        console.print("[red]Pass the ruleset ID, not the slug.[/red]")
+        raise typer.Exit(code=1)
+    if visibility not in ("public", "private"):
+        console.print("[red]Visibility must be 'public' or 'private'.[/red]")
+        raise typer.Exit(code=1)
+
+    if visibility == "public":
+        confirm_or_abort(
+            f"Make ruleset {ruleset_id} public? Anyone will be able to use it without an API key",
+            assume_yes=yes,
+        )
+
+    _cfg, client = load_client_or_fallback()
+
+    try:
+        result = client.set_ruleset_visibility(ruleset_id, visibility)
+    except AethisAPIError as e:
+        error_panel(e)
+        raise typer.Exit(code=1)
+
+    previous = markup_safe(result.get("previous_visibility", "unknown"))
+    success(f"Ruleset {markup_safe(ruleset_id)} is now {visibility} (was: {previous})")
+    render_source_safeguards(result)
 
 
 @rulesets_app.command(name="archive")

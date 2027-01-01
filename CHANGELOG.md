@@ -10,6 +10,7 @@ Security:
 
 Added:
 
+- `aethis rulesets set-visibility <ruleset_id> public|private` makes a ruleset usable without an API key, or stops that. A ruleset published into a rulebook stays private until you run it. Making a ruleset public asks first; pass `--yes` in scripts.
 - `aethis refine --no-publish` leaves the refined ruleset an unpublished draft, as `aethis generate --no-publish` already does. Without the flag, a successful refine still publishes and activates it.
 - `aethis watch` resumes watching a generation job, for example after a poll timeout. It starts nothing and publishes nothing: it records the ruleset in `.aethis/state.json` and prints the `aethis publish` command, because it cannot tell whether the ruleset has since been published into a rulebook from somewhere else. A job other than the recorded one is refused unless you name it with `--job-id`, as is a `--project-id` other than the directory's own project.
 

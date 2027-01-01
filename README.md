@@ -303,6 +303,7 @@ Project guidance lives in `guidance/hints.yaml` and is uploaded by `aethis gener
 | `aethis projects archive <project_id>` | Archive a project (its rulesets are not archived) |
 | `aethis rulesets list` | List published rulesets |
 | `aethis rulesets archive <ruleset_id>` | Archive a ruleset |
+| `aethis rulesets set-visibility <ruleset_id> public\|private` | Make a ruleset public or private |
 
 ### Rulebooks (the converged 2-term model, login required for authoring)
 
@@ -322,6 +323,19 @@ A Rulebook is the whole form — the unit `/decide` evaluates against. It owns a
 | `aethis rulesets list <rulebook>` | List rulesets in a rulebook |
 | `aethis rulesets show <rulebook> <ruleset_name>` | Full version history for one ruleset name |
 | `aethis rulesets promote-to-live <rulebook> <ruleset_name> <ruleset_id>` | Atomic promotion: demote prior live → archived, promote candidate, cut new Rulebook version |
+| `aethis rulesets set-visibility <ruleset_id> public\|private` | Allow or stop use of a ruleset without an API key |
+
+A ruleset published into a rulebook stays private. To let people use it without
+an API key, publish it, promote it, then make it public:
+
+```bash
+aethis publish --rulebook <rulebook> --ruleset-name <name>
+aethis rulesets promote-to-live <rulebook> <name> <ruleset_id>
+aethis rulesets set-visibility <ruleset_id> public   # add --yes in scripts
+```
+
+This makes the ruleset public, not the rulebook. Evaluating a whole rulebook
+still needs an API key.
 
 ### Account
 
